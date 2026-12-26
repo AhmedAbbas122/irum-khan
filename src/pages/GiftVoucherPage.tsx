@@ -90,17 +90,20 @@ export function GiftVoucherPage() {
   );
   const [orderResult, setOrderResult] = useState<GiftOrderResult | null>(null);
 
+  const showPrices = Boolean(settings?.showPrices);
+
   const chooseServiceAsGift = (serviceId: number) => {
     const srv = services.find((s) => s.id === serviceId);
     if (!srv) return;
-    const { amount, isDemoPrice } = resolveGiftServicePrice(srv);
+    const { amount, isDemoPrice } = resolveGiftServicePrice(srv, showPrices);
     setSelection({
       type: 'service',
       id: `srv-${srv.id}`,
       title: srv.name,
-      subtitle: isDemoPrice
-        ? `${srv.category} · Demo Price (Proposed)`
-        : srv.category,
+      subtitle:
+        amount === 0
+          ? `${srv.category} · Price on consultation`
+          : srv.category,
       priceAmount: amount,
       isDemoPrice,
       imageUrl: srv.imageUrl,
@@ -138,7 +141,7 @@ export function GiftVoucherPage() {
       type: 'voucher',
       id: `vch-${amount}`,
       title: `${formatPkr(amount)} Salon Gift Voucher`,
-      subtitle: 'Flexible Value Voucher · Demonstration',
+      subtitle: 'Flexible Value Voucher · G-10 & F-6',
       priceAmount: amount,
       isDemoPrice: false,
     });
@@ -212,7 +215,7 @@ export function GiftVoucherPage() {
     if (settledOrder.status === 'Failed') {
       setOnlineStatusPreview('Failed');
       setOnlineOutcomeError(
-        `Simulated ${adapter.meta.name} Payment Failed (Status: Failed): This demonstration failure shows how a declined transaction is handled without issuing a voucher or charging any account. You may retry, switch Pakistani providers, or choose Cash Payment at Salon.`,
+        `${adapter.meta.name} payment was not completed. Please try another option or choose Pay at Salon.`,
       );
       return;
     }
@@ -227,8 +230,7 @@ export function GiftVoucherPage() {
       paymentStatus: settledOrder.status,
       paymentOrder: settledOrder,
       createdAtIso: settledOrder.createdAtIso,
-      expiryPlaceholder:
-        'Valid for 6 months from salon confirmation (Placeholder)',
+      expiryPlaceholder: 'Valid for 6 months from salon confirmation',
     };
     setOrderResult(result);
     setStep('confirmed');
@@ -292,17 +294,14 @@ export function GiftVoucherPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-xs tracking-[0.22em] uppercase text-[#B99A78]">
-              Irum Khan Salon &amp; Academy · Gift Concierge
+              Irum Khan Salon &amp; Academy · Gift Vouchers
             </p>
-            <span className="text-[11px] tracking-[0.16em] uppercase px-3 py-1 border border-[#B99A78]/40 text-[#E8D5C4]">
-              Frontend Demonstration Preview
-            </span>
           </div>
           <h1 className="font-serif-editorial text-4xl sm:text-5xl lg:text-6xl font-normal headline-balance">
             Gift Vouchers &amp; Experiences
           </h1>
           <p className="text-sm sm:text-base text-[#E8D5C4]/85 max-w-2xl">
-            Share a bespoke salon service, curated experience package, or flexible value voucher with someone special—personalised with your message and instant preview.
+            Share a salon service, hair and skin package, or flexible value voucher with someone special—personalised with your message and ready to share.
           </p>
         </motion.div>
       </section>
@@ -441,13 +440,13 @@ export function GiftVoucherPage() {
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                   <div className="space-y-2 max-w-2xl">
                     <p className="text-xs tracking-[0.2em] uppercase text-[#9B322C]">
-                      Gift Experiences · Proposed Demonstration Packages
+                      Gift Packages · G-10 &amp; F-6
                     </p>
                     <h2 className="font-serif-editorial text-3xl sm:text-5xl text-[#171513]">
-                      Curated Salon Bundles
+                      Salon Gift Packages
                     </h2>
                     <p className="text-sm text-[#171513]/75">
-                      Thoughtfully paired multi-service rituals ready to gift. Packages below are proposed demonstration bundles designed around Irum Khan Salon&apos;s verified disciplines.
+                      Thoughtfully paired hair, makeup, skin, and nail visits ready to gift. Contact your preferred branch to confirm final package pricing before payment.
                     </p>
                   </div>
                 </div>
@@ -499,10 +498,12 @@ export function GiftVoucherPage() {
                       <div className="px-6 sm:px-8 pb-6 sm:pb-8 pt-4 border-t border-[#171513]/10 flex items-center justify-between gap-4">
                         <div>
                           <p className="text-[11px] tracking-[0.14em] uppercase text-[#A99586]">
-                            Proposed Package Total
+                            Package Price
                           </p>
                           <p className="font-serif-editorial text-2xl text-[#171513] tabular-nums">
-                            {formatPkr(pkg.priceAmount)}
+                            {pkg.priceAmount > 0
+                              ? formatPkr(pkg.priceAmount)
+                              : 'Price on consultation'}
                           </p>
                         </div>
                         <button
@@ -524,20 +525,22 @@ export function GiftVoucherPage() {
               <div className="space-y-8">
                 <div className="space-y-2 max-w-2xl">
                   <p className="text-xs tracking-[0.2em] uppercase text-[#9B322C]">
-                    Individual Salon Catalogue
+                    Individual Salon Services
                   </p>
                   <h2 className="font-serif-editorial text-3xl sm:text-5xl text-[#171513]">
                     Gift a Service
                   </h2>
                   <p className="text-sm text-[#171513]/75">
-                    Choose an individual service from the Irum Khan Salon catalogue. Where actual pricing has not yet been published by salon management, a clearly labelled demonstration price is shown for preview purposes.
+                    Choose an individual service from our menu. Approved prices are shown below; services without a published price are marked Price on consultation.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {services.map((srv) => {
-                    const { amount, isDemoPrice } =
-                      resolveGiftServicePrice(srv);
+                    const { amount, displayLabel } = resolveGiftServicePrice(
+                      srv,
+                      showPrices,
+                    );
                     return (
                       <article
                         key={srv.id}
@@ -555,7 +558,6 @@ export function GiftVoucherPage() {
                           <div className="p-6 space-y-3">
                             <p className="text-[11px] tracking-[0.15em] uppercase text-[#A99586]">
                               {srv.category}
-                              {isDemoPrice ? ' · Demo Pricing' : ''}
                             </p>
                             <h3 className="font-serif-editorial text-2xl text-[#171513]">
                               {srv.name}
@@ -569,10 +571,10 @@ export function GiftVoucherPage() {
                         <div className="px-6 pb-6 pt-4 border-t border-[#171513]/10 flex items-center justify-between gap-3">
                           <div>
                             <p className="text-[10px] tracking-[0.14em] uppercase text-[#A99586]">
-                              {isDemoPrice ? 'Demo Price' : 'Listed Price'}
+                              {amount > 0 ? 'Price' : 'Pricing'}
                             </p>
                             <p className="text-sm font-semibold text-[#171513] tabular-nums">
-                              {formatPkr(amount)}
+                              {displayLabel}
                             </p>
                           </div>
                           <button
@@ -688,7 +690,11 @@ export function GiftVoucherPage() {
                     Personalise Your Gift
                   </h2>
                   <p className="text-sm text-[#171513]/70">
-                    Selected: <span className="font-medium text-[#171513]">{selection.title}</span> ({formatPkr(selection.priceAmount)})
+                    Selected: <span className="font-medium text-[#171513]">{selection.title}</span> (
+                    {selection.priceAmount > 0
+                      ? formatPkr(selection.priceAmount)
+                      : 'Price on consultation'}
+                    )
                   </p>
                 </div>
 
@@ -840,7 +846,7 @@ export function GiftVoucherPage() {
                         {
                           value: 'printed',
                           title: 'Printed Gift Voucher',
-                          desc: 'Demonstration option for salon pickup',
+                          desc: 'Printed voucher ready for pickup at G-10 or F-6',
                         },
                       ] as Array<{
                         value: VoucherFormat;
@@ -959,7 +965,7 @@ export function GiftVoucherPage() {
                     </p>
                     <p className="text-[#171513] mt-0.5">
                       {personalisation.format === 'printed'
-                        ? 'Printed Gift Voucher (Demo)'
+                        ? 'Printed Gift Voucher'
                         : 'Digital Gift Voucher'}{' '}
                       · {personalisation.occasion}
                     </p>
@@ -997,7 +1003,9 @@ export function GiftVoucherPage() {
                       Order Total
                     </span>
                     <span className="font-serif-editorial text-3xl text-[#9B322C] tabular-nums">
-                      {formatPkr(selection.priceAmount)}
+                      {selection.priceAmount > 0
+                        ? formatPkr(selection.priceAmount)
+                        : 'Price on consultation'}
                     </span>
                   </div>
                 </div>
@@ -1054,14 +1062,16 @@ export function GiftVoucherPage() {
                     Select How You Would Like to Pay
                   </h2>
                 </div>
-                <div className="sm:text-right">
-                  <p className="text-[11px] tracking-[0.15em] uppercase text-[#A99586]">
+                <p className="sm:text-right">
+                  <span className="block text-[11px] tracking-[0.15em] uppercase text-[#A99586]">
                     Total Order Amount
-                  </p>
-                  <p className="font-serif-editorial text-3xl text-[#171513] tabular-nums">
-                    {formatPkr(selection.priceAmount)}
-                  </p>
-                </div>
+                  </span>
+                  <span className="block font-serif-editorial text-3xl text-[#171513] tabular-nums">
+                    {selection.priceAmount > 0
+                      ? formatPkr(selection.priceAmount)
+                      : 'Price on consultation'}
+                  </span>
+                </p>
               </div>
 
               <PaymentCheckoutSection
@@ -1092,11 +1102,11 @@ export function GiftVoucherPage() {
                 outcomeError={onlineOutcomeError}
                 salonAddress={
                   settings?.address ||
-                  '3C, Centre Power Market, Street 41, G-10/4, Islamabad'
+                  'G-10 (Centre Power Market) or F-6 Markaz, Islamabad'
                 }
-                primaryOnlineLabel="Demo: Simulate Paid"
-                primaryPendingLabel="Demo: Hold Pending"
-                primaryCashLabel="Place Cash Gift Order (Demo)"
+                primaryOnlineLabel="Save Voucher Request"
+                primaryPendingLabel="Hold Pending Confirmation"
+                primaryCashLabel="Pay at Salon (Save Request)"
               />
             </div>
           </motion.div>
@@ -1113,30 +1123,30 @@ export function GiftVoucherPage() {
             className="max-w-4xl mx-auto space-y-8"
           >
             <div className="bg-white border border-[#171513]/12 p-6 sm:p-10 space-y-8 print:border-0 print:p-0">
-              {/* Explicit Demo Disclaimer */}
+              {/* Honest Confirmation Notice */}
               <div className="p-4 bg-[#E8D5C4]/70 border border-[#171513]/15 text-xs sm:text-sm text-[#171513] leading-relaxed print:hidden">
-                <strong className="font-medium">Demonstration Notice:</strong>{' '}
-                No real payment has been processed or verified in a live payment system, and no real voucher has been issued. This is a frontend demonstration preview.
+                <strong className="font-medium">Payment Notice:</strong>{' '}
+                Online card and wallet payments are not charged on this website. Please confirm and complete payment directly with our G-10 (0333 4113322) or F-6 (0331 4113322) branch to activate your voucher.
               </div>
 
               {/* Status Banner */}
               <div className="space-y-2 print:hidden">
                 <p className="text-xs tracking-[0.2em] uppercase text-[#9B322C]">
-                  Demonstration Status · {orderResult.paymentStatus}
+                  Status · {orderResult.paymentStatus}
                 </p>
                 <h2 className="font-serif-editorial text-3xl sm:text-5xl text-[#171513]">
                   {orderResult.paymentStatus === 'Awaiting Cash Payment'
-                    ? 'Gift Order Received — Awaiting Cash Payment'
+                    ? 'Gift Voucher Request — Pay at Salon'
                     : orderResult.paymentStatus === 'Pending'
-                      ? 'Demonstration Gift Order — Status Pending'
+                      ? 'Gift Voucher Request — Pending Confirmation'
                       : orderResult.paymentStatus === 'Refunded'
-                        ? 'Demonstration Gift Order — Refunded'
-                        : 'Demonstration Gift Order Summary (Simulated Paid)'}
+                        ? 'Gift Voucher Request — Refunded'
+                        : 'Gift Voucher Summary Ready'}
                 </h2>
 
                 {orderResult.paymentStatus === 'Awaiting Cash Payment' && (
                   <p className="text-sm leading-relaxed text-[#171513]/85 pt-2">
-                    Your gift order has been prepared as a demonstration under the Cash Payment at Salon flow. Please visit Irum Khan Salon to complete payment in person.
+                    Your gift voucher preview is ready. Visit our G-10 or F-6 branch or message us on WhatsApp to complete payment and activate your voucher code.
                   </p>
                 )}
               </div>

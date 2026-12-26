@@ -34,6 +34,7 @@ export function ServiceDetailPage({ slug }: { slug: string }) {
     service.priceAmount,
     service.priceDisplay,
     showPrices,
+    service.slug,
   );
   const durationLabel =
     service.durationConfirmed && service.durationMinutes

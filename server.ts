@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -31,6 +32,35 @@ app.use(express.json({ limit: '1mb' }));
 const newsletterProvider = createBrevoProviderFromEnv();
 const subscribeLimiter = new SlidingWindowRateLimiter(10, 60_000);
 const unsubscribeLimiter = new SlidingWindowRateLimiter(10, 60_000);
+const otpRequestLimiter = new SlidingWindowRateLimiter(5, 10 * 60_000);
+const otpVerifyLimiter = new SlidingWindowRateLimiter(10, 10 * 60_000);
+
+// In-memory OTP challenge store (hashed only, 5-min expiry, max 5 attempts)
+const OTP_SECRET = process.env.OTP_HMAC_SECRET || crypto.randomBytes(32).toString('hex');
+interface OtpChallenge {
+  purpose: 'booking' | 'rewards';
+  destination: string;
+  codeHash: string;
+  expiresAt: number;
+  attempts: number;
+}
+const otpChallenges = new Map<string, OtpChallenge>();
+
+function hashOtpCode(challengeId: string, code: string): string {
+  return crypto
+    .createHmac('sha256', OTP_SECRET)
+    .update(`${challengeId}:${code}`)
+    .digest('hex');
+}
+
+function purgeExpiredOtps() {
+  const now = Date.now();
+  for (const [id, entry] of otpChallenges.entries()) {
+    if (entry.expiresAt <= now) {
+      otpChallenges.delete(id);
+    }
+  }
+}
 
 const ALLOWED_TEMPLATE_CATEGORIES = new Set<string>([
   'Welcome',
@@ -66,7 +96,7 @@ app.get('/api/newsletter/template', (req, res) => {
       : undefined;
   const siteUrl = (
     process.env.APP_URL ||
-    `${req.protocol}://${req.get('host') || 'irumkhan.com'}`
+    `${req.protocol}://${req.get('host') || 'localhost:3000'}`
   ).replace(/\/$/, '');
 
   const preset = getNewsletterTemplatePreset(category, {
@@ -150,7 +180,7 @@ app.post('/api/newsletter/subscribe', async (req, res) => {
 
   const siteUrl = (
     process.env.APP_URL ||
-    `${req.protocol}://${req.get('host') || 'irumkhan.com'}`
+    `${req.protocol}://${req.get('host') || 'localhost:3000'}`
   ).replace(/\/$/, '');
 
   const result = await newsletterProvider.subscribe(validated, { siteUrl });
@@ -250,6 +280,206 @@ app.post('/api/newsletter/unsubscribe', async (req, res) => {
   });
 });
 
+// ============================================================================
+// ONE-TIME CODE (OTP) ENDPOINTS FOR PRIVACY-SAFE BOOKING & REWARDS LOOKUP
+// ============================================================================
+
+app.get('/api/otp/status', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const brevoReady = newsletterProvider.getStatus().configured;
+  res.json({
+    emailOtpAvailable: brevoReady,
+    smsOtpAvailable: false,
+  });
+});
+
+app.post('/api/otp/request', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  purgeExpiredOtps();
+
+  const limitResult = otpRequestLimiter.check(`otp-req:${getClientIp(req)}`);
+  if (!limitResult.allowed) {
+    res.setHeader('Retry-After', String(limitResult.retryAfterSeconds));
+    res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      message: `Too many verification requests. Please wait ${limitResult.retryAfterSeconds} seconds and try again.`,
+    });
+    return;
+  }
+
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+    string,
+    unknown
+  >;
+  const purpose: 'booking' | 'rewards' =
+    body.purpose === 'rewards' ? 'rewards' : 'booking';
+  const destination =
+    typeof body.destination === 'string'
+      ? body.destination.trim().slice(0, 180)
+      : '';
+
+  if (!destination) {
+    res.status(400).json({
+      ok: false,
+      code: 'INVALID_DESTINATION',
+      message: 'Please enter a valid email address or mobile number.',
+    });
+    return;
+  }
+
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination);
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+  const brevoSender = process.env.BREVO_SENDER_EMAIL?.trim();
+
+  if (!isEmail || !brevoApiKey || !brevoSender) {
+    res.status(503).json({
+      ok: false,
+      code: 'OTP_UNAVAILABLE',
+      message: isEmail
+        ? 'Email one-time code delivery is not turned on yet. Please message our G-10 or F-6 branch on WhatsApp so our team can verify you safely.'
+        : 'SMS one-time code delivery is not turned on yet. Please message our G-10 or F-6 branch on WhatsApp so our team can verify you safely.',
+    });
+    return;
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const challengeId = crypto.randomBytes(16).toString('hex');
+  otpChallenges.set(challengeId, {
+    purpose,
+    destination: destination.toLowerCase(),
+    codeHash: hashOtpCode(challengeId, code),
+    expiresAt: Date.now() + 5 * 60_000,
+    attempts: 0,
+  });
+
+  try {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': brevoApiKey,
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: {
+          name: process.env.BREVO_SENDER_NAME?.trim() || 'Irum Khan Salon & Academy',
+          email: brevoSender,
+        },
+        to: [{ email: destination.toLowerCase() }],
+        subject: 'Your Irum Khan Salon verification code',
+        textContent: `Your one-time verification code is ${code}. It expires in 5 minutes. If you did not request this code, please ignore this email.`,
+      }),
+    });
+
+    if (!response.ok) {
+      otpChallenges.delete(challengeId);
+      res.status(502).json({
+        ok: false,
+        code: 'OTP_SEND_FAILED',
+        message:
+          'We could not send your verification code right now. Please message our G-10 or F-6 branch on WhatsApp.',
+      });
+      return;
+    }
+  } catch {
+    otpChallenges.delete(challengeId);
+    res.status(502).json({
+      ok: false,
+      code: 'OTP_SEND_FAILED',
+      message:
+        'We could not send your verification code right now. Please message our G-10 or F-6 branch on WhatsApp.',
+    });
+    return;
+  }
+
+  res.status(200).json({
+    ok: true,
+    challengeId,
+    expiresInSeconds: 300,
+    message:
+      'If this email is on file, a 6-digit verification code has been sent. It expires in 5 minutes.',
+  });
+});
+
+app.post('/api/otp/verify', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  purgeExpiredOtps();
+
+  const limitResult = otpVerifyLimiter.check(`otp-ver:${getClientIp(req)}`);
+  if (!limitResult.allowed) {
+    res.setHeader('Retry-After', String(limitResult.retryAfterSeconds));
+    res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      message: `Too many attempts. Please wait ${limitResult.retryAfterSeconds} seconds and try again.`,
+    });
+    return;
+  }
+
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+    string,
+    unknown
+  >;
+  const challengeId =
+    typeof body.challengeId === 'string' ? body.challengeId.trim() : '';
+  const code = typeof body.code === 'string' ? body.code.trim() : '';
+
+  if (!challengeId || !/^[0-9]{6}$/.test(code)) {
+    res.status(400).json({
+      ok: false,
+      code: 'INVALID_CODE',
+      message: 'Please enter the 6-digit verification code.',
+    });
+    return;
+  }
+
+  const challenge = otpChallenges.get(challengeId);
+  if (!challenge || challenge.expiresAt <= Date.now()) {
+    otpChallenges.delete(challengeId);
+    res.status(400).json({
+      ok: false,
+      code: 'EXPIRED_CODE',
+      message: 'That verification code has expired. Please request a new one.',
+    });
+    return;
+  }
+
+  if (challenge.attempts >= 5) {
+    otpChallenges.delete(challengeId);
+    res.status(429).json({
+      ok: false,
+      code: 'TOO_MANY_ATTEMPTS',
+      message: 'Too many wrong codes entered. Please request a new code.',
+    });
+    return;
+  }
+
+  challenge.attempts += 1;
+  const expected = Buffer.from(challenge.codeHash, 'hex');
+  const actual = Buffer.from(hashOtpCode(challengeId, code), 'hex');
+  const match =
+    expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+
+  if (!match) {
+    res.status(400).json({
+      ok: false,
+      code: 'WRONG_CODE',
+      message: 'Incorrect code. Please check your email and try again.',
+    });
+    return;
+  }
+
+  otpChallenges.delete(challengeId);
+  res.status(200).json({
+    ok: true,
+    verified: true,
+    purpose: challenge.purpose,
+    message:
+      'Verification successful. To protect client privacy, please share this confirmation on WhatsApp with our G-10 or F-6 team to view or update your record.',
+  });
+});
+
 // SEO endpoints
 app.get('/robots.txt', (_req, res) => {
   const baseUrl = process.env.APP_URL || '';
@@ -267,15 +497,17 @@ app.get('/robots.txt', (_req, res) => {
   );
 });
 
-app.get('/sitemap.xml', (_req, res) => {
-  const baseUrl = (process.env.APP_URL || 'https://irumkhan.com').replace(
-    /\/$/,
-    '',
-  );
+app.get('/sitemap.xml', (req, res) => {
+  const baseUrl = (
+    process.env.APP_URL ||
+    `${req.protocol}://${req.get('host') || 'localhost:3000'}`
+  ).replace(/\/$/, '');
   const staticPaths = [
     '/',
     '/about',
+    '/meet-irum-khan',
     '/services',
+    '/academy',
     '/gifts',
     '/rewards',
     '/gallery',

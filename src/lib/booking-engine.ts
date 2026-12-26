@@ -19,6 +19,7 @@ export interface BlockedDateRow {
 
 export interface ExistingBookingSlot {
   id: number;
+  branchId?: 'g10' | 'f6';
   staffId: number | null;
   startTime: string;
   endTime: string;
@@ -90,6 +91,7 @@ export function getDayOfWeekFromDateStr(dateStr: string): number {
 
 export function computeAvailableSlots(params: {
   date: string;
+  branchId?: 'g10' | 'f6';
   durationMinutes: number;
   staffId: number | null;
   workingHour: WorkingHourRow | undefined;
@@ -105,6 +107,7 @@ export function computeAvailableSlots(params: {
 } {
   const {
     date,
+    branchId,
     durationMinutes,
     staffId,
     workingHour,
@@ -181,12 +184,15 @@ export function computeAvailableSlots(params: {
       ? salonNow.getUTCHours() * 60 + salonNow.getUTCMinutes() + 30
       : -1;
 
-  const activeBookings = bookingsForDay.filter(
-    (b) =>
-      b.id !== excludeBookingId &&
-      b.status !== 'cancelled' &&
-      b.status !== 'rejected',
-  );
+  const activeBookings = bookingsForDay.filter((b) => {
+    if (b.id === excludeBookingId) return false;
+    if (b.status === 'cancelled' || b.status === 'rejected') return false;
+    if (branchId) {
+      const slotBranch = b.branchId || 'g10';
+      if (slotBranch !== branchId) return false;
+    }
+    return true;
+  });
 
   const slots: ComputedSlot[] = [];
 
@@ -350,7 +356,7 @@ export function buildIcsContent(params: {
   const cleanDate = params.appointmentDate.replace(/-/g, '');
   const startFormatted = `${cleanDate}T${params.startTime.replace(':', '')}00`;
   const endFormatted = `${cleanDate}T${params.endTime.replace(':', '')}00`;
-  const uid = `${params.bookingRef}@irumkhan.com`;
+  const uid = `${params.bookingRef}@irumkhansalon.local`;
   const stamp =
     new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
@@ -375,6 +381,7 @@ export function buildIcsContent(params: {
 export function buildWhatsAppConfirmationUrl(params: {
   phoneWhatsapp: string;
   bookingRef: string;
+  branchName?: string;
   serviceName: string;
   appointmentDate: string;
   startTime: string;
@@ -382,10 +389,9 @@ export function buildWhatsAppConfirmationUrl(params: {
 }): string {
   const digits = params.phoneWhatsapp.replace(/[^0-9]/g, '');
   const message = [
-    `Hello Irum Khan Salon & Academy,`,
-    `I have submitted an appointment request:`,
+    `Hi, I would like to book at ${params.branchName || 'Irum Khan Salon & Academy'}.`,
     `Reference: ${params.bookingRef}`,
-    `Client: ${params.customerName}`,
+    `Name: ${params.customerName}`,
     `Service: ${params.serviceName}`,
     `Date: ${params.appointmentDate}`,
     `Time: ${formatTime12h(params.startTime)}`,

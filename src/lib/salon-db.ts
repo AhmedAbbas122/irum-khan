@@ -39,7 +39,11 @@ import {
   timeToMinutes,
   type ExistingBookingSlot,
 } from './booking-engine';
-import { resolveIndicativeServicePrice } from './booking-pricing';
+import {
+  resolveApprovedServicePrice,
+  resolveIndicativeServicePrice,
+} from './booking-pricing';
+import { getBranchById } from '../data/salonBranches';
 import {
   fetchPublicLoyaltyBootstrap,
   seedInitialLoyaltyIfEmpty,
@@ -50,15 +54,18 @@ import {
   validateNewsletterInput,
 } from './newsletter';
 import type {
+  AcademyEnquiry,
   AdminBooking,
   BlockedDate,
   BookingDetailsMetadata,
   BookingSelectionType,
+  BranchId,
   ContactMessage,
   GalleryItem,
   NewsletterSource,
   NewsletterStatus,
   NewsletterSubscriber,
+  ProductItem,
   PublicBootstrapData,
   SalonService,
   SalonSettings,
@@ -211,6 +218,45 @@ function mapTestimonialDoc(data: Record<string, unknown>): Testimonial {
   };
 }
 
+function mapProductDoc(docId: string, data: Record<string, unknown>): ProductItem {
+  return {
+    id: Number(data.id) || 0,
+    docId,
+    name: String(data.name || ''),
+    brand: String(data.brand || ''),
+    description: String(data.description || ''),
+    priceAmount:
+      typeof data.priceAmount === 'number' ? data.priceAmount : null,
+    priceDisplay:
+      typeof data.priceDisplay === 'string' && data.priceDisplay.trim()
+        ? data.priceDisplay
+        : null,
+    inStock: data.inStock !== false,
+    imageUrl: String(data.imageUrl || ''),
+    active: data.active !== false,
+    sortOrder: Number(data.sortOrder) || 0,
+    createdAt: timestampToIso(data.createdAt),
+  };
+}
+
+function mapAcademyEnquiryDoc(
+  docId: string,
+  data: Record<string, unknown>,
+): AcademyEnquiry {
+  return {
+    id: Number(data.id) || 0,
+    docId,
+    name: String(data.name || ''),
+    phone: String(data.phone || ''),
+    email: String(data.email || ''),
+    courseName: String(data.courseName || '10-day Professional Makeup Course'),
+    preferredBranch: String(data.preferredBranch || 'G-10'),
+    message: String(data.message || ''),
+    status: String(data.status || 'new'),
+    createdAt: timestampToIso(data.createdAt),
+  };
+}
+
 function mapBookingDoc(
   docId: string,
   data: Record<string, unknown>,
@@ -219,12 +265,19 @@ function mapBookingDoc(
     data.serviceDetailsData && typeof data.serviceDetailsData === 'object'
       ? (data.serviceDetailsData as BookingDetailsMetadata)
       : null;
+  const rawBranch = data.branchId === 'f6' ? 'f6' : 'g10';
+  const branch = getBranchById(rawBranch);
 
   return {
     id: Number(data.id),
     docId,
     slotId: typeof data.slotId === 'string' ? data.slotId : undefined,
     bookingRef: String(data.bookingRef),
+    branchId: rawBranch,
+    branchName:
+      typeof data.branchName === 'string' && data.branchName.trim()
+        ? data.branchName
+        : branch.shortName,
     serviceId: Number(data.serviceId),
     serviceName: String(data.serviceName),
     staffId: typeof data.staffId === 'number' ? data.staffId : null,
@@ -259,20 +312,37 @@ export async function fetchPublicBootstrap(): Promise<PublicBootstrapData> {
     const settingsSnap = await getDoc(doc(db, 'settings', 'main'));
     if (settingsSnap.exists()) {
       const d = settingsSnap.data();
+      const rawEmail = typeof d.email === 'string' ? d.email.trim() : '';
+      const cleanEmail =
+        rawEmail.toLowerCase() === 'info@irumkhan.com' ? '' : rawEmail;
+      const rawHandle =
+        typeof d.instagramHandle === 'string' ? d.instagramHandle.trim() : '';
+      const cleanHandle =
+        !rawHandle || rawHandle.toLowerCase() === '@official.irumkhan'
+          ? INITIAL_SALON_SETTINGS.instagramHandle
+          : rawHandle;
       settings = {
         id: Number(d.id) || 1,
-        salonName: String(d.salonName),
-        tagline: String(d.tagline),
-        phonePrimary: String(d.phonePrimary),
-        phoneWhatsapp: String(d.phoneWhatsapp),
-        email: String(d.email),
-        address: String(d.address),
-        instagramHandle: String(d.instagramHandle),
-        instagramUrl: String(d.instagramUrl),
+        salonName: String(d.salonName || INITIAL_SALON_SETTINGS.salonName),
+        tagline: String(d.tagline || INITIAL_SALON_SETTINGS.tagline),
+        phonePrimary: String(d.phonePrimary || INITIAL_SALON_SETTINGS.phonePrimary),
+        phoneWhatsapp: String(d.phoneWhatsapp || INITIAL_SALON_SETTINGS.phoneWhatsapp),
+        email: cleanEmail,
+        address: String(d.address || INITIAL_SALON_SETTINGS.address),
+        instagramHandle: cleanHandle,
+        instagramUrl: String(d.instagramUrl || INITIAL_SALON_SETTINGS.instagramUrl),
+        irumPhotoUrl: typeof d.irumPhotoUrl === 'string' ? d.irumPhotoUrl : '',
+        irumVideoUrl: typeof d.irumVideoUrl === 'string' ? d.irumVideoUrl : '',
+        irumInstagramHandle:
+          typeof d.irumInstagramHandle === 'string' ? d.irumInstagramHandle : '',
+        irumInstagramUrl:
+          typeof d.irumInstagramUrl === 'string' ? d.irumInstagramUrl : '',
         showPrices: Boolean(d.showPrices),
         allowStaffSelection: Boolean(d.allowStaffSelection),
         cancellationHours: Number(d.cancellationHours ?? 24),
-        bookingNoticeText: String(d.bookingNoticeText),
+        bookingNoticeText: String(
+          d.bookingNoticeText || INITIAL_SALON_SETTINGS.bookingNoticeText,
+        ),
       };
     }
   } catch (err) {
@@ -376,6 +446,18 @@ export async function fetchPublicBootstrap(): Promise<PublicBootstrapData> {
     logFirestoreError(err, OperationType.LIST, 'testimonials');
   }
 
+  let productsList: ProductItem[] = [];
+  try {
+    const prodSnap = await getDocs(
+      query(collection(db, 'products'), where('active', '==', true), limit(100)),
+    );
+    productsList = prodSnap.docs
+      .map((d) => mapProductDoc(d.id, d.data()))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  } catch (err) {
+    logFirestoreError(err, OperationType.LIST, 'products');
+  }
+
   const loyalty = await fetchPublicLoyaltyBootstrap();
 
   return {
@@ -386,11 +468,15 @@ export async function fetchPublicBootstrap(): Promise<PublicBootstrapData> {
     blockedDates: blockedList,
     gallery: galleryList,
     testimonials: testimonialsList,
+    products: productsList,
     loyalty,
   };
 }
 
-async function fetchDaySlots(date: string): Promise<ExistingBookingSlot[]> {
+async function fetchDaySlots(
+  date: string,
+  branchId?: BranchId,
+): Promise<ExistingBookingSlot[]> {
   try {
     const snap = await getDocs(
       query(
@@ -399,16 +485,20 @@ async function fetchDaySlots(date: string): Promise<ExistingBookingSlot[]> {
         limit(200),
       ),
     );
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: Number(data.id),
-        staffId: typeof data.staffId === 'number' ? data.staffId : null,
-        startTime: String(data.startTime),
-        endTime: String(data.endTime),
-        status: String(data.status),
-      };
-    });
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const slotBranch: BranchId = data.branchId === 'f6' ? 'f6' : 'g10';
+        return {
+          id: Number(data.id),
+          branchId: slotBranch,
+          staffId: typeof data.staffId === 'number' ? data.staffId : null,
+          startTime: String(data.startTime),
+          endTime: String(data.endTime),
+          status: String(data.status),
+        };
+      })
+      .filter((s) => (!branchId ? true : s.branchId === branchId));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'bookingSlots');
   }
@@ -416,6 +506,7 @@ async function fetchDaySlots(date: string): Promise<ExistingBookingSlot[]> {
 
 export async function checkAvailability(params: {
   date: string;
+  branchId?: BranchId;
   durationMinutes: number;
   staffId: number | null;
   workingHours: WorkingHour[];
@@ -441,13 +532,14 @@ export async function checkAvailability(params: {
       staffId: b.staffId,
     }));
 
-  const dayBookings = await fetchDaySlots(params.date);
+  const dayBookings = await fetchDaySlots(params.date, params.branchId);
   const activeStaff = params.staff
     .filter((s) => s.active !== false)
     .map((s) => ({ id: s.id, name: s.name, active: true }));
 
   const result = computeAvailableSlots({
     date: params.date,
+    branchId: params.branchId,
     durationMinutes: Math.min(480, Math.max(15, Math.round(params.durationMinutes))),
     staffId: params.staffId,
     workingHour: hourRow,
@@ -459,6 +551,7 @@ export async function checkAvailability(params: {
 
   return {
     date: params.date,
+    branchId: params.branchId || 'g10',
     durationMinutes: params.durationMinutes,
     ...result,
   };
@@ -469,6 +562,7 @@ export async function checkAvailability(params: {
 // ============================================================================
 
 export async function createSalonBooking(params: {
+  branchId: BranchId;
   serviceIds: number[];
   bookingType: BookingSelectionType;
   packageTitle?: string;
@@ -484,6 +578,7 @@ export async function createSalonBooking(params: {
   notes?: string;
   catalog: PublicBootstrapData;
 }) {
+  const branch = getBranchById(params.branchId);
   const uniqueServiceIds = Array.from(new Set(params.serviceIds)).slice(0, 20);
   const appointmentDate = cleanString(params.appointmentDate, 10);
   const startTime = cleanString(params.startTime, 5);
@@ -535,28 +630,32 @@ export async function createSalonBooking(params: {
       ),
     );
 
+  const showPrices = Boolean(params.catalog.settings?.showPrices);
   const serviceItems = orderedServices.map((s) => {
-    const resolved = resolveIndicativeServicePrice(s);
+    const approved = resolveApprovedServicePrice(s, showPrices);
+    const resolved = resolveIndicativeServicePrice(s, showPrices);
     return {
       id: Math.trunc(s.id),
       name: s.name,
       category: s.category,
       durationMinutes: Math.trunc(s.bookingDurationMinutes),
       priceAmount: Math.trunc(resolved.amount),
-      isDemoPrice: resolved.isDemoPrice,
+      isDemoPrice: false,
+      isApprovedPrice: approved.isApproved,
+      isFree: approved.isFree,
     };
   });
 
   const computedTotal =
     params.bookingType === 'package' &&
-    typeof params.packagePriceAmount === 'number'
+    typeof params.packagePriceAmount === 'number' &&
+    params.packagePriceAmount > 0
       ? Math.max(0, Math.round(params.packagePriceAmount))
       : serviceItems.reduce((sum, item) => sum + item.priceAmount, 0);
 
-  const hasDemoPricing =
-    params.bookingType === 'package'
-      ? true
-      : serviceItems.some((item) => item.isDemoPrice);
+  const hasUnapprovedPricing = serviceItems.some(
+    (item) => !item.isApprovedPrice && !item.isFree,
+  );
 
   let displayServiceName = orderedServices[0].name;
   if (params.bookingType === 'package' && packageTitle) {
@@ -577,7 +676,8 @@ export async function createSalonBooking(params: {
     bookingType: params.bookingType,
     services: serviceItems,
     estimatedTotal: Math.trunc(computedTotal),
-    hasDemoPricing,
+    hasDemoPricing: false,
+    hasUnapprovedPricing,
   };
   if (packageTitle) serviceDetailsData.packageTitle = packageTitle;
   if (includedItems.length > 0) serviceDetailsData.includedItems = includedItems;
@@ -586,13 +686,14 @@ export async function createSalonBooking(params: {
   if (params.staffId !== null) {
     const staffMember = params.catalog.staff.find((m) => m.id === params.staffId);
     if (!staffMember) {
-      throw new Error('Selected specialist is unavailable');
+      throw new Error('Selected team member is unavailable');
     }
     resolvedStaffName = staffMember.name;
   }
 
   const availability = await checkAvailability({
     date: appointmentDate,
+    branchId: branch.id,
     durationMinutes: combinedDurationMinutes,
     staffId: params.staffId,
     workingHours: params.catalog.workingHours,
@@ -607,7 +708,7 @@ export async function createSalonBooking(params: {
   const matchingSlot = availability.slots.find((s) => s.time === startTime);
   if (!matchingSlot || !matchingSlot.available) {
     throw new Error(
-      'That time slot was just reserved or is unavailable for the combined treatment duration. Please choose another time or adjust services.',
+      'That time slot was just reserved or is unavailable at this branch. Please choose another time.',
     );
   }
 
@@ -623,6 +724,7 @@ export async function createSalonBooking(params: {
   const batch = writeBatch(db);
   batch.set(doc(db, 'bookingSlots', slotId), {
     id: Math.trunc(numericId),
+    branchId: branch.id,
     appointmentDate,
     startTime,
     endTime,
@@ -641,6 +743,8 @@ export async function createSalonBooking(params: {
     id: Math.trunc(numericId),
     slotId,
     bookingRef,
+    branchId: branch.id,
+    branchName: branch.shortName,
     serviceId: Math.trunc(orderedServices[0].id),
     serviceName: displayServiceName,
     staffId: params.staffId !== null ? Math.trunc(params.staffId) : null,
@@ -669,8 +773,9 @@ export async function createSalonBooking(params: {
 
   const settings = params.catalog.settings || INITIAL_SALON_SETTINGS;
   const whatsappUrl = buildWhatsAppConfirmationUrl({
-    phoneWhatsapp: settings.phoneWhatsapp,
+    phoneWhatsapp: branch.whatsappDigits,
     bookingRef,
+    branchName: branch.shortName,
     serviceName: displayServiceName,
     appointmentDate,
     startTime,
@@ -679,8 +784,8 @@ export async function createSalonBooking(params: {
 
   const ics = buildIcsContent({
     bookingRef,
-    salonName: settings.salonName,
-    address: settings.address,
+    salonName: `${settings.salonName} (${branch.shortName})`,
+    address: branch.address,
     serviceName: displayServiceName,
     appointmentDate,
     startTime,
@@ -691,6 +796,8 @@ export async function createSalonBooking(params: {
   return {
     booking: {
       bookingRef,
+      branchId: branch.id,
+      branchName: branch.shortName,
       serviceId: orderedServices[0].id,
       serviceName: displayServiceName,
       staffName: resolvedStaffName,
@@ -709,226 +816,205 @@ export async function createSalonBooking(params: {
 }
 
 export async function lookupSalonBooking(
-  bookingRefInput: string,
-  emailInput: string,
-  cancellationHours = 24,
-) {
-  const bookingRef = cleanString(bookingRefInput, 40).toUpperCase();
-  const email = cleanString(emailInput, 180).toLowerCase();
-
-  if (!bookingRef || !isValidEmail(email)) {
-    throw new Error('Booking reference and matching email are required');
-  }
-
-  const bookingKey = await computeBookingLookupKey(bookingRef, email);
-  let snap;
-  try {
-    snap = await getDoc(doc(db, 'bookings', bookingKey));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `bookings/${bookingKey}`);
-  }
-
-  if (!snap.exists()) {
-    throw new Error('No matching appointment found for those details');
-  }
-
-  const found = mapBookingDoc(snap.id, snap.data());
-  const apptUtcMs = Date.parse(
-    `${found.appointmentDate}T${found.startTime}:00+05:00`,
+  _bookingRefInput: string,
+  _emailInput: string,
+  _cancellationHours = 24,
+): Promise<never> {
+  throw new Error(
+    'To protect your privacy, please message your branch on WhatsApp (G-10: 0333 4113322 or F-6: 0331 4113322) to check or update your booking.',
   );
-  const hoursUntil = (apptUtcMs - Date.now()) / (1000 * 60 * 60);
-  const canModify =
-    (found.status === 'pending' || found.status === 'confirmed') &&
-    hoursUntil >= cancellationHours;
-
-  return {
-    bookingRef: found.bookingRef,
-    serviceId: found.serviceId,
-    serviceName: found.serviceName,
-    staffId: found.staffId,
-    staffName: found.staffName,
-    appointmentDate: found.appointmentDate,
-    startTime: found.startTime,
-    endTime: found.endTime,
-    durationMinutes: found.durationMinutes,
-    bookingType: found.bookingType,
-    serviceDetails: found.serviceDetails,
-    estimatedTotal: found.estimatedTotal,
-    status: found.status,
-    canModify,
-    cancellationHours,
-  };
 }
 
 export async function cancelSalonBooking(
-  bookingRefInput: string,
-  emailInput: string,
-  cancellationHours = 24,
-) {
-  const bookingRef = cleanString(bookingRefInput, 40).toUpperCase();
-  const email = cleanString(emailInput, 180).toLowerCase();
-
-  if (!bookingRef || !isValidEmail(email)) {
-    throw new Error('Booking reference and email are required');
-  }
-
-  const bookingKey = await computeBookingLookupKey(bookingRef, email);
-  let snap;
-  try {
-    snap = await getDoc(doc(db, 'bookings', bookingKey));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `bookings/${bookingKey}`);
-  }
-
-  if (!snap.exists()) {
-    throw new Error('Appointment not found');
-  }
-
-  const raw = snap.data();
-  const status = String(raw.status);
-  if (status === 'cancelled' || status === 'rejected') {
-    throw new Error('This appointment is already cancelled');
-  }
-
-  const apptUtcMs = Date.parse(
-    `${String(raw.appointmentDate)}T${String(raw.startTime)}:00+05:00`,
+  _bookingRefInput: string,
+  _emailInput: string,
+  _cancellationHours = 24,
+): Promise<never> {
+  throw new Error(
+    'To protect your privacy, please message your branch on WhatsApp (G-10: 0333 4113322 or F-6: 0331 4113322) to cancel your booking.',
   );
-  const hoursUntil = (apptUtcMs - Date.now()) / (1000 * 60 * 60);
-  if (hoursUntil < cancellationHours) {
-    throw new Error(
-      `Cancellations require at least ${cancellationHours} hours notice. Please call the salon directly for assistance.`,
-    );
-  }
-
-  const slotId = String(raw.slotId);
-  const nowTs = serverTimestamp();
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'bookings', bookingKey), {
-    status: 'cancelled',
-    updatedAt: nowTs,
-  });
-  batch.update(doc(db, 'bookingSlots', slotId), {
-    status: 'cancelled',
-    updatedAt: nowTs,
-  });
-
-  try {
-    await batch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingKey}`);
-  }
-
-  return { bookingRef, status: 'cancelled' };
 }
 
-export async function rescheduleSalonBooking(params: {
+export async function rescheduleSalonBooking(_params: {
   bookingRef: string;
   email: string;
   newDate: string;
   newStartTime: string;
   catalog: PublicBootstrapData;
-}) {
-  const bookingRef = cleanString(params.bookingRef, 40).toUpperCase();
-  const email = cleanString(params.email, 180).toLowerCase();
-  const newDate = cleanString(params.newDate, 10);
-  const newStartTime = cleanString(params.newStartTime, 5);
-
-  if (
-    !bookingRef ||
-    !isValidEmail(email) ||
-    !isValidDateStr(newDate) ||
-    timeToMinutes(newStartTime) < 0
-  ) {
-    throw new Error('Valid rescheduling details are required');
-  }
-
-  const bookingKey = await computeBookingLookupKey(bookingRef, email);
-  let snap;
-  try {
-    snap = await getDoc(doc(db, 'bookings', bookingKey));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `bookings/${bookingKey}`);
-  }
-
-  if (!snap.exists()) {
-    throw new Error('Appointment not found');
-  }
-
-  const raw = snap.data();
-  const status = String(raw.status);
-  if (status !== 'pending' && status !== 'confirmed') {
-    throw new Error('Only active appointments can be rescheduled');
-  }
-
-  const cancellationHours = params.catalog.settings?.cancellationHours ?? 24;
-  const apptUtcMs = Date.parse(
-    `${String(raw.appointmentDate)}T${String(raw.startTime)}:00+05:00`,
+}): Promise<never> {
+  throw new Error(
+    'To protect your privacy, please message your branch on WhatsApp (G-10: 0333 4113322 or F-6: 0331 4113322) to reschedule your booking.',
   );
-  const hoursUntil = (apptUtcMs - Date.now()) / (1000 * 60 * 60);
-  if (hoursUntil < cancellationHours) {
-    throw new Error(
-      `Rescheduling requires at least ${cancellationHours} hours notice.`,
-    );
-  }
-
-  const durationMinutes = Number(raw.durationMinutes);
-  const staffId = typeof raw.staffId === 'number' ? raw.staffId : null;
-
-  const availability = await checkAvailability({
-    date: newDate,
-    durationMinutes,
-    staffId,
-    workingHours: params.catalog.workingHours,
-    blockedDates: params.catalog.blockedDates,
-    staff: params.catalog.staff,
-    excludeBookingId: Number(raw.id),
-  });
-
-  const slot = availability.slots.find((s) => s.time === newStartTime);
-  if (!availability.isOpen || !slot || !slot.available) {
-    throw new Error('Selected reschedule time is unavailable');
-  }
-
-  const newEndTime = minutesToTime(
-    timeToMinutes(newStartTime) + durationMinutes,
-  );
-  const slotId = String(raw.slotId);
-  const nowTs = serverTimestamp();
-
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'bookings', bookingKey), {
-    appointmentDate: newDate,
-    startTime: newStartTime,
-    endTime: newEndTime,
-    status: 'pending',
-    updatedAt: nowTs,
-  });
-  batch.update(doc(db, 'bookingSlots', slotId), {
-    appointmentDate: newDate,
-    startTime: newStartTime,
-    endTime: newEndTime,
-    status: 'pending',
-    updatedAt: nowTs,
-  });
-
-  try {
-    await batch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `bookings/${bookingKey}`);
-  }
-
-  return {
-    bookingRef,
-    appointmentDate: newDate,
-    startTime: newStartTime,
-    endTime: newEndTime,
-    status: 'pending',
-  };
 }
 
 // ============================================================================
 // CONTACT FORM
 // ============================================================================
+
+export async function submitAcademyEnquiry(input: {
+  name: string;
+  phone: string;
+  email?: string;
+  courseName?: string;
+  preferredBranch?: string;
+  message?: string;
+}) {
+  const name = cleanString(input.name, 120);
+  const phone = cleanString(input.phone, 32);
+  const email = cleanString(input.email, 180).toLowerCase();
+  const courseName =
+    cleanString(input.courseName, 160) || '10-day Professional Makeup Course';
+  const preferredBranch = cleanString(input.preferredBranch, 40) || 'G-10';
+  const message = cleanString(input.message, 1500);
+
+  if (name.length < 2 || !isValidPhone(phone)) {
+    throw new Error('Please enter your name and a valid phone or WhatsApp number');
+  }
+  if (email && !isValidEmail(email)) {
+    throw new Error('Please enter a valid email address');
+  }
+
+  const id = generateNumericId();
+  const docId = `acad_${id}_${randomHex(4)}`;
+  try {
+    await setDoc(doc(db, 'academyEnquiries', docId), {
+      id: Math.trunc(id),
+      name,
+      phone,
+      email,
+      courseName,
+      preferredBranch,
+      message,
+      status: 'new',
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `academyEnquiries/${docId}`);
+  }
+}
+
+export async function adminFetchAcademyEnquiries(): Promise<AcademyEnquiry[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'academyEnquiries'), limit(200)));
+    return snap.docs
+      .map((d) => mapAcademyEnquiryDoc(d.id, d.data()))
+      .sort((a, b) => b.id - a.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'academyEnquiries');
+  }
+}
+
+export async function adminUpdateAcademyEnquiryStatus(
+  docId: string,
+  status: string,
+) {
+  if (!['new', 'contacted', 'enrolled', 'closed'].includes(status)) {
+    throw new Error('Invalid enquiry status');
+  }
+  try {
+    await updateDoc(doc(db, 'academyEnquiries', docId), { status });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `academyEnquiries/${docId}`);
+  }
+}
+
+export async function adminFetchProducts(): Promise<ProductItem[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'products'), limit(200)));
+    return snap.docs
+      .map((d) => mapProductDoc(d.id, d.data()))
+      .sort((a, b) => a.sortOrder - b.sortOrder || b.id - a.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'products');
+  }
+}
+
+export async function adminCreateProduct(input: {
+  name: string;
+  brand: string;
+  description?: string;
+  priceAmount: number | null;
+  priceDisplay?: string;
+  inStock: boolean;
+  imageUrl?: string;
+  active?: boolean;
+}) {
+  const name = cleanString(input.name, 140);
+  const brand = cleanString(input.brand, 100);
+  const description = cleanString(input.description, 600);
+  const priceAmount =
+    input.priceAmount !== null && !Number.isNaN(Number(input.priceAmount))
+      ? Math.trunc(Math.max(0, Number(input.priceAmount)))
+      : null;
+  const priceDisplay = cleanString(input.priceDisplay, 80) || null;
+  const rawImage = cleanString(input.imageUrl, 500);
+  const imageUrl = rawImage && isAllowedImageUrl(rawImage) ? rawImage : '';
+
+  if (name.length < 2 || brand.length < 2) {
+    throw new Error('Product name and brand are required');
+  }
+
+  const id = generateNumericId();
+  const docId = `prod_${id}`;
+  try {
+    await setDoc(doc(db, 'products', docId), {
+      id: Math.trunc(id),
+      name,
+      brand,
+      description,
+      priceAmount,
+      priceDisplay,
+      inStock: Boolean(input.inStock),
+      imageUrl,
+      active: input.active !== false,
+      sortOrder: 50,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `products/${docId}`);
+  }
+}
+
+export async function adminUpdateProduct(
+  docId: string,
+  patch: Partial<ProductItem>,
+) {
+  const data: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (patch.name !== undefined) data.name = cleanString(patch.name, 140);
+  if (patch.brand !== undefined) data.brand = cleanString(patch.brand, 100);
+  if (patch.description !== undefined)
+    data.description = cleanString(patch.description, 600);
+  if (patch.inStock !== undefined) data.inStock = Boolean(patch.inStock);
+  if (patch.active !== undefined) data.active = Boolean(patch.active);
+  if (patch.priceAmount !== undefined) {
+    data.priceAmount =
+      patch.priceAmount === null
+        ? null
+        : Math.trunc(Math.max(0, Number(patch.priceAmount)));
+  }
+  if (patch.priceDisplay !== undefined) {
+    data.priceDisplay = cleanString(patch.priceDisplay, 80) || null;
+  }
+  if (patch.imageUrl !== undefined) {
+    const clean = cleanString(patch.imageUrl, 500);
+    data.imageUrl = clean && isAllowedImageUrl(clean) ? clean : '';
+  }
+
+  try {
+    await updateDoc(doc(db, 'products', docId), data);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `products/${docId}`);
+  }
+}
+
+export async function adminDeleteProduct(docId: string) {
+  try {
+    await deleteDoc(doc(db, 'products', docId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `products/${docId}`);
+  }
+}
 
 export async function submitContactInquiry(input: {
   name: string;
@@ -991,22 +1077,6 @@ export async function subscribeToNewsletter(input: {
     source: input.source,
   });
   const subscriberKey = await computeNewsletterKey(validated.email);
-
-  let indexSnap;
-  try {
-    indexSnap = await getDoc(doc(db, 'newsletterIndex', subscriberKey));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `newsletterIndex/${subscriberKey}`);
-  }
-
-  if (indexSnap.exists()) {
-    return {
-      subscriberKey,
-      email: validated.email,
-      status: 'already_subscribed',
-    };
-  }
-
   const nowTs = serverTimestamp();
   const id = Math.trunc(generateNumericId());
   const batch = writeBatch(db);
@@ -1038,6 +1108,17 @@ export async function subscribeToNewsletter(input: {
   try {
     await batch.commit();
   } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as { code?: unknown }).code)
+        : '';
+    if (code === 'permission-denied') {
+      return {
+        subscriberKey,
+        email: validated.email,
+        status: 'already_subscribed',
+      };
+    }
     handleFirestoreError(
       err,
       OperationType.CREATE,
@@ -1272,20 +1353,37 @@ export async function fetchAdminOverview() {
     let settings: SalonSettings | null = null;
     if (settingsSnap.exists()) {
       const d = settingsSnap.data();
+      const rawEmail = typeof d.email === 'string' ? d.email.trim() : '';
+      const cleanEmail =
+        rawEmail.toLowerCase() === 'info@irumkhan.com' ? '' : rawEmail;
+      const rawHandle =
+        typeof d.instagramHandle === 'string' ? d.instagramHandle.trim() : '';
+      const cleanHandle =
+        !rawHandle || rawHandle.toLowerCase() === '@official.irumkhan'
+          ? INITIAL_SALON_SETTINGS.instagramHandle
+          : rawHandle;
       settings = {
         id: Number(d.id) || 1,
-        salonName: String(d.salonName),
-        tagline: String(d.tagline),
-        phonePrimary: String(d.phonePrimary),
-        phoneWhatsapp: String(d.phoneWhatsapp),
-        email: String(d.email),
-        address: String(d.address),
-        instagramHandle: String(d.instagramHandle),
-        instagramUrl: String(d.instagramUrl),
+        salonName: String(d.salonName || INITIAL_SALON_SETTINGS.salonName),
+        tagline: String(d.tagline || INITIAL_SALON_SETTINGS.tagline),
+        phonePrimary: String(d.phonePrimary || INITIAL_SALON_SETTINGS.phonePrimary),
+        phoneWhatsapp: String(d.phoneWhatsapp || INITIAL_SALON_SETTINGS.phoneWhatsapp),
+        email: cleanEmail,
+        address: String(d.address || INITIAL_SALON_SETTINGS.address),
+        instagramHandle: cleanHandle,
+        instagramUrl: String(d.instagramUrl || INITIAL_SALON_SETTINGS.instagramUrl),
+        irumPhotoUrl: typeof d.irumPhotoUrl === 'string' ? d.irumPhotoUrl : '',
+        irumVideoUrl: typeof d.irumVideoUrl === 'string' ? d.irumVideoUrl : '',
+        irumInstagramHandle:
+          typeof d.irumInstagramHandle === 'string' ? d.irumInstagramHandle : '',
+        irumInstagramUrl:
+          typeof d.irumInstagramUrl === 'string' ? d.irumInstagramUrl : '',
         showPrices: Boolean(d.showPrices),
         allowStaffSelection: Boolean(d.allowStaffSelection),
         cancellationHours: Number(d.cancellationHours ?? 24),
-        bookingNoticeText: String(d.bookingNoticeText),
+        bookingNoticeText: String(
+          d.bookingNoticeText || INITIAL_SALON_SETTINGS.bookingNoticeText,
+        ),
       };
     }
 
@@ -1800,6 +1898,14 @@ export async function adminSaveSettings(
     throw new Error('Invalid Instagram URL');
   }
 
+  const nextEmail = cleanString(next.email, 180);
+  const safeEmail =
+    nextEmail.toLowerCase() === 'info@irumkhan.com' ? '' : nextEmail;
+  const irumPhotoUrl = cleanString(next.irumPhotoUrl, 500);
+  const irumVideoUrl = cleanString(next.irumVideoUrl, 500);
+  const irumInstagramHandle = cleanString(next.irumInstagramHandle, 80);
+  const irumInstagramUrl = cleanString(next.irumInstagramUrl, 300);
+
   try {
     await setDoc(doc(db, 'settings', 'main'), {
       id: 1,
@@ -1809,11 +1915,16 @@ export async function adminSaveSettings(
         cleanString(next.phonePrimary, 40) || existing.phonePrimary,
       phoneWhatsapp:
         cleanString(next.phoneWhatsapp, 40) || existing.phoneWhatsapp,
-      email: cleanString(next.email, 180) || existing.email,
+      email: safeEmail,
       address: cleanString(next.address, 300) || existing.address,
       instagramHandle:
         cleanString(next.instagramHandle, 80) || existing.instagramHandle,
       instagramUrl,
+      irumPhotoUrl: irumPhotoUrl && isAllowedImageUrl(irumPhotoUrl) ? irumPhotoUrl : '',
+      irumVideoUrl: irumVideoUrl && isAllowedImageUrl(irumVideoUrl) ? irumVideoUrl : '',
+      irumInstagramHandle,
+      irumInstagramUrl:
+        irumInstagramUrl && isAllowedImageUrl(irumInstagramUrl) ? irumInstagramUrl : '',
       showPrices: Boolean(next.showPrices),
       allowStaffSelection: Boolean(next.allowStaffSelection),
       cancellationHours: Math.trunc(

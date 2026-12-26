@@ -4,22 +4,33 @@ import type {
   SalonSettings,
   WorkingHour,
 } from '../types';
+import {
+  getBranchById,
+  SALON_INSTAGRAM_HANDLE,
+  SALON_INSTAGRAM_URL,
+} from './salonBranches';
+
+const G10_BRANCH = getBranchById('g10');
 
 export const INITIAL_SALON_SETTINGS: SalonSettings = {
   id: 1,
   salonName: 'Irum Khan Salon & Academy',
-  tagline: 'Beauty, Refined.',
-  phonePrimary: '+92 51 2352244',
-  phoneWhatsapp: '+92 333 4113322',
-  email: 'info@irumkhan.com',
-  address: '3C, Centre Power Market, Street 41, G-10/4, Islamabad, Pakistan',
-  instagramHandle: '@official.irumkhan',
-  instagramUrl: 'https://www.instagram.com/irumkhansalon/',
+  tagline: 'Hair and skin experts you can trust in Islamabad.',
+  phonePrimary: G10_BRANCH.phoneDisplay || '051 2352244',
+  phoneWhatsapp: G10_BRANCH.whatsappDisplay,
+  email: '',
+  address: G10_BRANCH.address,
+  instagramHandle: SALON_INSTAGRAM_HANDLE,
+  instagramUrl: SALON_INSTAGRAM_URL,
+  irumPhotoUrl: '',
+  irumVideoUrl: '',
+  irumInstagramHandle: '',
+  irumInstagramUrl: '',
   showPrices: false,
   allowStaffSelection: true,
   cancellationHours: 24,
   bookingNoticeText:
-    'Appointments may be rescheduled or cancelled up to 24 hours prior to your scheduled time. Bridal and bespoke colour consultations are confirmed individually by our salon concierge.',
+    'Please let us know at least 24 hours before your visit if you need to change or cancel your appointment. Bridal and hair colour consultations are confirmed directly by our salon team.',
 };
 
 export const INITIAL_WORKING_HOURS: WorkingHour[] = [
@@ -39,9 +50,9 @@ export const INITIAL_SERVICES: SalonService[] = [
     name: 'Bridal Makeup & Styling',
     category: 'Bridal & Makeup',
     shortDescription:
-      'Bespoke bridal artistry crafted around your skin tone, attire, and heirloom jewellery for timeless radiance.',
+      'Bridal makeup and hair styling tailored to your skin tone, outfit, and jewellery.',
     fullDescription:
-      'Our signature bridal experience pairs skin preparation, long-wear complexion mastery, and sculpted bridal hairstyling tailored to your Baraat, Walima, Mehndi, or Nikah celebration. Every bridal appointment begins with an unhurried consultation to align palette, draping, and floral or jewellery placement.',
+      'Our bridal service includes skin prep, long-lasting makeup, and bridal hair styling for Baraat, Walima, Mehndi, or Nikah. We start with a short chat to match your colours, dupatta setting, and jewellery.',
     durationMinutes: null,
     bookingDurationMinutes: 150,
     durationConfirmed: false,
@@ -58,15 +69,15 @@ export const INITIAL_SERVICES: SalonService[] = [
     name: 'Engagement & Nikah Makeup',
     category: 'Bridal & Makeup',
     shortDescription:
-      'Soft editorial radiance, delicate eye artistry, and dupatta pinning designed for daytime and intimate ceremonies.',
+      'Soft, natural makeup, neat eye looks, and dupatta pinning for daytime and intimate events.',
     fullDescription:
-      'Crafted specifically for Engagement, Nikah, and intimate reception appearances, this session balances luminous skin coverage, refined neutral tones, and classic hairstyling with gentle dupatta and veil setting.',
+      'Ideal for Engagement, Nikah, and small family functions. This session focuses on smooth, glowing skin, balanced neutral tones, and neat hair styling with gentle dupatta and veil setting.',
     durationMinutes: null,
     bookingDurationMinutes: 120,
     durationConfirmed: false,
     priceDisplay: null,
     priceAmount: null,
-    imageUrl: '/src/assets/images/service_bridal_artistry_1796500249513.jpg',
+    imageUrl: '/src/assets/images/service_engagement_nikah_1798248902065.jpg',
     featured: false,
     active: true,
     sortOrder: 2,
@@ -77,9 +88,9 @@ export const INITIAL_SERVICES: SalonService[] = [
     name: 'Formal & Party Makeup',
     category: 'Bridal & Makeup',
     shortDescription:
-      'Soft-focus luminous glamour and tailored hair styling for engagements, receptions, and evening occasions.',
+      'Glowing makeup and hair styling for dinners, weddings, and evening events.',
     fullDescription:
-      'Designed for formal gatherings, engagement ceremonies, and evening celebrations, this service delivers breathable skin luminosity, refined eye definition, and finished hairstyling shaped to complement your outfit and lighting.',
+      'For formal gatherings, engagements, and evening parties, this service gives fresh, comfortable makeup and finished hair styling suited to your outfit.',
     durationMinutes: null,
     bookingDurationMinutes: 90,
     durationConfirmed: false,
@@ -93,12 +104,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 4,
     slug: 'precision-haircut-styling',
-    name: 'Precision Haircut & Blowout',
-    category: 'Hair Atelier',
+    name: 'Haircut & Blow-Dry',
+    category: 'Hair',
     shortDescription:
-      'Architectural cuts and signature blowouts sculpted to honour natural hair texture and facial balance.',
+      'Clean haircuts and smooth blow-dries shaped to suit your face and natural hair.',
     fullDescription:
-      'Grounded in Pivot Point methodology, our hairstyling specialists assess bone structure, growth patterns, and hair density to craft effortless movement, balanced layers, and a polished finish that holds shape between salon visits.',
+      'Using Pivot Point cutting methods, our hair team looks at your face shape, hair thickness, and natural fall to give you a neat cut and blow-dry that stays easy to manage at home.',
     durationMinutes: null,
     bookingDurationMinutes: 60,
     durationConfirmed: false,
@@ -112,12 +123,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 5,
     slug: 'signature-blowout-styling',
-    name: 'Signature Blowout & Occasion Styling',
-    category: 'Hair Atelier',
+    name: 'Blow-Dry & Event Hairstyling',
+    category: 'Hair',
     shortDescription:
-      'Voluminous silk blowout, soft editorial waves, or sculpted updo finishing for polished daily or event wear.',
+      'Smooth blow-dry, soft curls, or neat updos for everyday wear or special events.',
     fullDescription:
-      'Begins with a relaxing cleanse and nourishing heat protection, followed by round-brush blowout artistry or pinned occasion styling tailored to hold effortlessly without heavy stiffness.',
+      'Starts with a hair wash and heat protection, followed by a round-brush blow-dry, waves, or pinned hair styling that holds comfortably.',
     durationMinutes: null,
     bookingDurationMinutes: 45,
     durationConfirmed: false,
@@ -131,12 +142,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 6,
     slug: 'hair-colouring-correction',
-    name: 'Hair Colouring & Correction',
-    category: 'Hair Atelier',
+    name: 'Hair Colour & Colour Correction',
+    category: 'Hair',
     shortDescription:
-      'Dimensional colour, seamless highlights, and corrective colour formulation with bond-protecting care.',
+      'Full hair colour, highlights, and careful colour correction with protective hair care.',
     fullDescription:
-      'Whether seeking subtle sunlit dimension, full tonal transformation, or careful colour correction, our colourists perform a detailed strand and undertone consultation before formulating custom colour paired with bond-building protection.',
+      'Whether you want a fresh shade, soft brightness, or to fix uneven colour, our team checks your hair condition and undertone before mixing your colour.',
     durationMinutes: null,
     bookingDurationMinutes: 120,
     durationConfirmed: false,
@@ -150,12 +161,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 7,
     slug: 'balayage-dimensional-highlights',
-    name: 'Balayage & Dimensional Highlights',
-    category: 'Hair Atelier',
+    name: 'Balayage & Highlights',
+    category: 'Hair',
     shortDescription:
-      'Hand-painted ribbons of caramel, honey, and cool ash brightness blended for soft, low-maintenance grow-out.',
+      'Soft caramel, honey, and natural ash highlights blended for an easy grow-out.',
     fullDescription:
-      'Custom hand-painted balayage or micro-foil dimension paired with gloss toning and molecular bond care to preserve hair softness and natural shine.',
+      'Hand-blended balayage or fine highlights finished with a toning gloss and conditioning treatment to keep your hair soft and shiny.',
     durationMinutes: null,
     bookingDurationMinutes: 150,
     durationConfirmed: false,
@@ -169,12 +180,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 8,
     slug: 'hair-bonding-extensions',
-    name: 'Bonding Treatments & Extensions',
-    category: 'Hair Atelier',
+    name: 'Hair Repair Treatments & Extensions',
+    category: 'Hair',
     shortDescription:
-      'Restorative hair bonding therapies and bespoke length or volume extensions blended seamlessly.',
+      'Deep conditioning hair repair treatments and natural-looking hair extensions.',
     fullDescription:
-      'Restore elasticity, shine, and strength to colour-treated or stressed hair through deep molecular bonding treatments, or consult with our specialists for discreet, natural-looking hair extensions.',
+      'Help bring back softness and shine to dry or coloured hair with our repair treatments, or ask our team about natural-looking length and volume extensions.',
     durationMinutes: null,
     bookingDurationMinutes: 90,
     durationConfirmed: false,
@@ -188,12 +199,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 9,
     slug: 'aquapure-dermapen-skin-spa',
-    name: 'Aquapure & Dermapen Skin Rituals',
-    category: 'Skin & Spa',
+    name: 'Aquapure & Dermapen Facial Treatments',
+    category: 'Skin & Facials',
     shortDescription:
-      'Results-driven facial therapies, Aquapure hydra-dermabrasion, and Dermapen treatments in our tranquil spa suite.',
+      'Hydrating Aquapure facials and Dermapen skin treatments tailored after a skin check.',
     fullDescription:
-      'Housed in our dedicated quiet spa floor, each facial and skin ritual is tailored following a careful skin assessment—combining gentle exfoliation, deep hydration, and restorative massage for calm, luminous skin.',
+      'Each facial starts with a careful look at your skin. We combine gentle cleansing, hydration, and soothing massage to help your skin feel fresh and calm.',
     durationMinutes: null,
     bookingDurationMinutes: 60,
     durationConfirmed: false,
@@ -207,12 +218,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 10,
     slug: 'custom-restorative-facial',
-    name: 'Signature Glow & Restorative Facial',
-    category: 'Skin & Spa',
+    name: 'Glow & Hydrating Facial',
+    category: 'Skin & Facials',
     shortDescription:
-      'Calming botanical facial, lymphatic sculpting massage, and barrier-replenishing mask therapy.',
+      'Soothing facial, relaxing skin massage, and hydrating mask for fresh, rested skin.',
     fullDescription:
-      'Designed for tired, dehydrated, or pre-event complexions, uniting gentle enzyme resurfacing, tension-relieving facial massage, and deeply calming serums.',
+      'Great for tired, dry, or pre-event skin—combining gentle exfoliation, relaxing facial massage, and calming hydrating serums.',
     durationMinutes: null,
     bookingDurationMinutes: 60,
     durationConfirmed: false,
@@ -226,12 +237,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 11,
     slug: 'waxing-body-care',
-    name: 'Smooth Waxing & Body Care',
-    category: 'Skin & Spa',
+    name: 'Waxing & Body Care',
+    category: 'Skin & Facials',
     shortDescription:
-      'Gentle waxing rituals using soothing botanical formulations in private, hygienic spa rooms.',
+      'Gentle waxing in clean, comfortable treatment rooms with soothing aftercare.',
     fullDescription:
-      'Performed in private spa suites with strict single-use hygiene protocols and skin-soothing post-care balms for comfortable, lasting smoothness.',
+      'Performed with strict hygiene and single-use supplies, finished with soothing lotions to keep skin calm and smooth.',
     durationMinutes: null,
     bookingDurationMinutes: 45,
     durationConfirmed: false,
@@ -245,18 +256,18 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 12,
     slug: 'manicure-pedicure-spa',
-    name: 'Classic & Spa Manicure & Pedicure',
+    name: 'Manicure & Pedicure',
     category: 'Nails & Lashes',
     shortDescription:
-      'Cuticle refinement, exfoliating hand and foot massage, and mirror-shine polish or gel finish.',
+      'Tidy cuticle care, gentle scrub, hand and foot massage, and polish or gel finish.',
     fullDescription:
-      'An unhurried nail and hand care ritual featuring gentle soaking, precision cuticle work, restorative exfoliation, relaxing massage, and clean lacquer application.',
+      'Relaxing hand and foot care with soaking, neat cuticle work, light exfoliation, massage, and clean nail polish.',
     durationMinutes: null,
     bookingDurationMinutes: 60,
     durationConfirmed: false,
     priceDisplay: null,
     priceAmount: null,
-    imageUrl: '/src/assets/images/hero_salon_interior_1796500249744.jpg',
+    imageUrl: '/src/assets/images/rewards_nail_spa_ritual_1797515427273.jpg',
     featured: false,
     active: true,
     sortOrder: 12,
@@ -264,12 +275,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 13,
     slug: 'nails-lashes-brow-grooming',
-    name: 'Nails, Lashes & Brow Grooming',
+    name: 'Nails, Lashes & Brow Shaping',
     category: 'Nails & Lashes',
     shortDescription:
-      'Refined manicures, spa pedicures, nail artistry, eyelash extensions, and precision brow shaping.',
+      'Manicures, pedicures, nail finishes, lash extensions, and clean brow shaping.',
     fullDescription:
-      'Complete your look with manicured hands, restorative pedicure care, bespoke nail finishes, custom-mapped eyelash extensions, and balanced brow grooming performed with strict hygiene standards.',
+      'Complete your look with tidy nails, natural or fuller lashes, and well-shaped brows done with clean tools.',
     durationMinutes: null,
     bookingDurationMinutes: 60,
     durationConfirmed: false,
@@ -283,12 +294,12 @@ export const INITIAL_SERVICES: SalonService[] = [
   {
     id: 14,
     slug: 'eyelash-extensions-brow-artistry',
-    name: 'Eyelash Extensions & Brow Artistry',
+    name: 'Eyelash Extensions & Brow Grooming',
     category: 'Nails & Lashes',
     shortDescription:
-      'Custom-mapped lightweight lash extensions, lash lift, and architectural brow shaping & tinting.',
+      'Lightweight lash extensions, lash lifts, and clean brow shaping and tinting.',
     fullDescription:
-      'Tailored to your eye shape and natural lash health—choose classic silk strands, soft hybrid volume, or subtle brow lamination and shaping.',
+      'Matched to your eye shape and natural lashes—choose classic lashes, light volume, or natural brow shaping and tinting.',
     durationMinutes: null,
     bookingDurationMinutes: 60,
     durationConfirmed: false,
@@ -305,14 +316,14 @@ export const INITIAL_SERVICES: SalonService[] = [
     name: 'Pivot Point Academy Consultation',
     category: 'Academy',
     shortDescription:
-      'In-person admissions consultation for professional Pivot Point International courses in hair, makeup, skin, and nails.',
+      'Free in-person chat about Pivot Point Academy courses in makeup, hair, skin, and nails.',
     fullDescription:
-      'Meet our academy faculty to explore accredited Pivot Point training tracks across hair cutting, colour theory, makeup artistry, skin care, nail craft, and personal grooming.',
+      'Meet our teaching team to learn about our Pivot Point Academy training courses, schedules, fees, and certificate options. This consultation is completely free.',
     durationMinutes: null,
     bookingDurationMinutes: 45,
     durationConfirmed: false,
-    priceDisplay: null,
-    priceAmount: null,
+    priceDisplay: 'Free',
+    priceAmount: 0,
     imageUrl: '/src/assets/images/service_makeup_atelier_1796500250051.jpg',
     featured: false,
     active: true,
@@ -323,52 +334,56 @@ export const INITIAL_SERVICES: SalonService[] = [
 export const INITIAL_GALLERY_ITEMS: GalleryItem[] = [
   {
     id: 1,
-    title: 'The Main Styling Sanctuary',
+    title: 'Inside the Salon',
     category: 'Interiors',
     imageUrl: '/src/assets/images/hero_salon_interior_1796500249744.jpg',
-    caption:
-      'Editorial stock preview — warm champagne plaster, arched charcoal mirrors, and calm natural light. Replace with salon photography in Admin.',
-    isPlaceholder: true,
+    caption: 'Calm, welcoming styling space for hair, makeup, and skin care.',
+    isPlaceholder: false,
     sortOrder: 1,
   },
   {
     id: 2,
-    title: 'Sculpted Bridal Hair & Heirloom Adornment',
+    title: 'Bridal Hair & Makeup',
     category: 'Bridal',
     imageUrl: '/src/assets/images/service_bridal_artistry_1796500249513.jpg',
-    caption:
-      'Editorial stock preview — intricate braided chignon accented with fresh jasmine and gold jewellery. Replace with verified Instagram work in Admin.',
-    isPlaceholder: true,
+    caption: 'Bridal hairstyling and traditional jewellery setting.',
+    isPlaceholder: false,
     sortOrder: 2,
   },
   {
     id: 3,
-    title: 'Dimensional Gloss & Precision Tools',
-    category: 'Hair',
-    imageUrl: '/src/assets/images/service_hair_atelier_1796500249883.jpg',
-    caption:
-      'Editorial stock preview — caramel dimensional waves and artisanal styling instruments. Replace with client hair transformations in Admin.',
-    isPlaceholder: true,
+    title: 'Engagement & Nikah Look',
+    category: 'Bridal',
+    imageUrl: '/src/assets/images/service_engagement_nikah_1798248902065.jpg',
+    caption: 'Soft, natural makeup and neat hair styling for Engagement and Nikah.',
+    isPlaceholder: false,
     sortOrder: 3,
   },
   {
     id: 4,
-    title: 'Complexion & Brush Atelier',
-    category: 'Makeup',
-    imageUrl: '/src/assets/images/service_makeup_atelier_1796500250051.jpg',
-    caption:
-      'Editorial stock preview — curated neutral palettes, skin elixirs, and sable brushes.',
-    isPlaceholder: true,
+    title: 'Hair Colour & Styling',
+    category: 'Hair',
+    imageUrl: '/src/assets/images/service_hair_atelier_1796500249883.jpg',
+    caption: 'Dimensional hair colour, soft waves, and smooth blow-dry finishes.',
+    isPlaceholder: false,
     sortOrder: 4,
   },
   {
     id: 5,
-    title: 'Quiet Spa & Skin Suite',
-    category: 'Skin & Spa',
-    imageUrl: '/src/assets/images/service_skin_spa_1796500251216.jpg',
-    caption:
-      'Editorial stock preview — private treatment room for Aquapure, Dermapen, and restorative facials.',
-    isPlaceholder: true,
+    title: 'Makeup & Beauty Desk',
+    category: 'Makeup',
+    imageUrl: '/src/assets/images/service_makeup_atelier_1796500250051.jpg',
+    caption: 'Skin prep and neutral makeup palettes for party and bridal looks.',
+    isPlaceholder: false,
     sortOrder: 5,
+  },
+  {
+    id: 6,
+    title: 'Facial & Skin Care Room',
+    category: 'Skin & Facials',
+    imageUrl: '/src/assets/images/service_skin_spa_1796500251216.jpg',
+    caption: 'Clean, quiet treatment room for facials and skin care.',
+    isPlaceholder: false,
+    sortOrder: 6,
   },
 ];

@@ -190,7 +190,7 @@ export function NewsletterSignup({
                   <span>
                     {resultStatus === 'already_subscribed'
                       ? `${confirmedEmail} is already subscribed to ${NEWSLETTER_BRAND.name}.`
-                      : `Welcome — ${confirmedEmail} has been added to ${NEWSLETTER_BRAND.listName}.`}
+                      : `Welcome — ${confirmedEmail} has been added to ${NEWSLETTER_BRAND.name}.`}
                   </span>
                 </span>
                 <button
@@ -294,15 +294,7 @@ export function NewsletterSignup({
               >
                 <Info className="w-3.5 h-3.5 text-[#B99A78] shrink-0 mt-0.5" />
                 <span>
-                  {unconfiguredMsg}{' '}
-                  <a
-                    href="/newsletter"
-                    onClick={(e) => go(e, '/newsletter')}
-                    className="underline text-[#B99A78] hover:text-[#F5EFE8]"
-                  >
-                    View free setup steps
-                  </a>
-                  .
+                  Email sign-up is not switched on yet. Please message our G-10 or F-6 branch on WhatsApp for updates.
                 </span>
               </div>
             )}
@@ -363,14 +355,7 @@ export function NewsletterSignup({
               >
                 <Info className="w-3.5 h-3.5 text-[#9B322C] shrink-0 mt-0.5" />
                 <span>
-                  Brevo Free API key is not configured yet — nothing was saved.{' '}
-                  <a
-                    href="/newsletter"
-                    onClick={(e) => go(e, '/newsletter')}
-                    className="underline text-[#9B322C]"
-                  >
-                    Setup guide
-                  </a>
+                  Email sign-up is not switched on yet. Please message us on WhatsApp for updates.
                 </span>
               </div>
             )}
@@ -474,24 +459,12 @@ export function NewsletterSignup({
           </h2>
           <p className="text-base leading-relaxed text-[#171513]/80">
             {resolvedSource === 'newsletter_page'
-              ? 'Add your name, email, and optional birthday for personalised seasonal notes and celebration invitations from our Islamabad sanctuary.'
+              ? 'Add your name, email, and optional birthday for seasonal offers and salon updates from our Islamabad branches.'
               : NEWSLETTER_BRAND.supportingText}
           </p>
           <p className="text-xs tracking-[0.12em] uppercase text-[#A99586]">
-            Free forever · Curated dispatches · Unsubscribe anytime
+            Free updates · Unsubscribe anytime
           </p>
-          {showPageLink && resolvedSource !== 'newsletter_page' && (
-            <div className="pt-1">
-              <a
-                href="/newsletter"
-                onClick={(e) => go(e, '/newsletter')}
-                className="editorial-link-underline inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase font-medium text-[#171513] hover:text-[#9B322C] transition-colors"
-              >
-                <span>Preview Templates &amp; Topics</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          )}
         </Reveal>
 
         <Reveal delay={0.08} className="lg:col-span-7">
@@ -521,9 +494,9 @@ export function NewsletterSignup({
                       <span className="font-medium text-[#171513]">
                         {confirmedEmail}
                       </span>{' '}
-                      is already registered on{' '}
+                      is already subscribed to{' '}
                       <span className="font-medium text-[#171513]">
-                        {NEWSLETTER_BRAND.listName}
+                        {NEWSLETTER_BRAND.name}
                       </span>
                       .
                     </>
@@ -532,12 +505,9 @@ export function NewsletterSignup({
                       <span className="font-medium text-[#171513]">
                         {confirmedEmail}
                       </span>{' '}
-                      has been confirmed on{' '}
-                      <span className="font-medium text-[#171513]">
-                        {NEWSLETTER_BRAND.listName}
-                      </span>
+                      has been confirmed
                       {welcomeSent
-                        ? ', and a welcome email has been dispatched.'
+                        ? ', and a welcome email has been sent.'
                         : '.'}
                     </>
                   )}
@@ -594,21 +564,9 @@ export function NewsletterSignup({
                     className="p-4 rounded-xl bg-[#E8D5C4]/45 border border-[#B99A78]/60 flex items-start gap-2.5 text-xs text-[#171513] leading-relaxed"
                   >
                     <Info className="w-4 h-4 text-[#9B322C] shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <p className="font-medium">
-                        Newsletter delivery is awaiting Brevo Free API setup
-                      </p>
-                      <p className="text-[#171513]/80">{unconfiguredMsg}</p>
-                      {resolvedSource !== 'newsletter_page' && (
-                        <a
-                          href="/newsletter"
-                          onClick={(e) => go(e, '/newsletter')}
-                          className="inline-block underline text-[#9B322C] font-medium pt-0.5"
-                        >
-                          View Brevo Free setup checklist
-                        </a>
-                      )}
-                    </div>
+                    <p className="text-[#171513]/85">
+                      Email sign-up is not switched on yet. Please message our G-10 or F-6 branch on WhatsApp for updates.
+                    </p>
                   </div>
                 )}
 
@@ -732,9 +690,6 @@ export function NewsletterSignup({
                       <span className="relative z-10">Subscribe to The Edit</span>
                     )}
                   </button>
-                  <span className="text-[11px] text-[#A99586]">
-                    List: {NEWSLETTER_BRAND.listName}
-                  </span>
                 </div>
               </form>
             )}

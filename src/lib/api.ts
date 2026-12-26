@@ -1,3 +1,5 @@
+import { resolveApprovedServicePrice } from './booking-pricing';
+
 export function formatTimeDisplay(hhmm: string): string {
   const [hStr, mStr] = hhmm.split(':');
   const h = Number(hStr);
@@ -12,11 +14,10 @@ export function formatServicePrice(
   priceAmount: number | null,
   priceDisplay: string | null,
   showPrices: boolean,
+  slug = '',
 ): string {
-  if (!showPrices) return 'Contact us for pricing';
-  if (priceDisplay) return priceDisplay;
-  if (priceAmount !== null && priceAmount !== undefined) {
-    return `PKR ${priceAmount.toLocaleString()}`;
-  }
-  return 'Contact us for pricing';
+  return resolveApprovedServicePrice(
+    { slug, priceAmount, priceDisplay },
+    showPrices,
+  ).label;
 }

@@ -1,31 +1,101 @@
-export const DEMO_SERVICE_PRICES_BY_SLUG: Record<string, number> = {
-  'bridal-makeup-artistry': 65000,
-  'engagement-nikah-makeup': 38000,
-  'formal-party-makeup': 18000,
-  'precision-haircut-styling': 6500,
-  'signature-blowout-styling': 4500,
-  'hair-colouring-correction': 22000,
-  'balayage-dimensional-highlights': 28000,
-  'hair-bonding-extensions': 15000,
-  'aquapure-dermapen-skin-spa': 14000,
-  'custom-restorative-facial': 11500,
-  'waxing-body-care': 5500,
-  'manicure-pedicure-spa': 7500,
-  'nails-lashes-brow-grooming': 8500,
-  'eyelash-extensions-brow-artistry': 9000,
-  'pivot-point-academy-consultation': 3500,
-};
+export const FREE_CONSULTATION_SLUGS = new Set<string>([
+  'pivot-point-academy-consultation',
+]);
 
-export function resolveIndicativeServicePrice(service: {
-  slug: string;
-  priceAmount: number | null;
-}): {
+export interface ServicePriceInfo {
+  isFree: boolean;
+  isApproved: boolean;
+  amount: number | null;
+  label: string;
+}
+
+/**
+ * Single source of truth for service pricing across Services, Service Detail,
+ * Home, Gifts, and Booking pages. Never invents prices.
+ */
+export function resolveApprovedServicePrice(
+  service: {
+    slug: string;
+    priceAmount: number | null;
+    priceDisplay?: string | null;
+  },
+  showPrices: boolean,
+): ServicePriceInfo {
+  if (FREE_CONSULTATION_SLUGS.has(service.slug)) {
+    return {
+      isFree: true,
+      isApproved: true,
+      amount: 0,
+      label: 'Free',
+    };
+  }
+
+  if (!showPrices) {
+    return {
+      isFree: false,
+      isApproved: false,
+      amount: null,
+      label: 'Price on consultation',
+    };
+  }
+
+  if (service.priceDisplay && service.priceDisplay.trim().length > 0) {
+    const cleanNum =
+      typeof service.priceAmount === 'number' && service.priceAmount >= 0
+        ? service.priceAmount
+        : null;
+    return {
+      isFree: cleanNum === 0,
+      isApproved: true,
+      amount: cleanNum,
+      label: service.priceDisplay.trim(),
+    };
+  }
+
+  if (
+    typeof service.priceAmount === 'number' &&
+    Number.isFinite(service.priceAmount) &&
+    service.priceAmount > 0
+  ) {
+    return {
+      isFree: false,
+      isApproved: true,
+      amount: Math.trunc(service.priceAmount),
+      label: `PKR ${Math.trunc(service.priceAmount).toLocaleString('en-PK')}`,
+    };
+  }
+
+  return {
+    isFree: false,
+    isApproved: false,
+    amount: null,
+    label: 'Price on consultation',
+  };
+}
+
+/**
+ * Backwards-compatible wrapper used by booking & gift helpers.
+ */
+export function resolveIndicativeServicePrice(
+  service: {
+    slug: string;
+    priceAmount: number | null;
+    priceDisplay?: string | null;
+  },
+  showPrices = true,
+): {
   amount: number;
   isDemoPrice: boolean;
+  isApproved: boolean;
+  isFree: boolean;
+  label: string;
 } {
-  if (service.priceAmount !== null && service.priceAmount > 0) {
-    return { amount: service.priceAmount, isDemoPrice: false };
-  }
-  const fallback = DEMO_SERVICE_PRICES_BY_SLUG[service.slug] ?? 9500;
-  return { amount: fallback, isDemoPrice: true };
+  const info = resolveApprovedServicePrice(service, showPrices);
+  return {
+    amount: info.amount ?? 0,
+    isDemoPrice: false,
+    isApproved: info.isApproved,
+    isFree: info.isFree,
+    label: info.label,
+  };
 }

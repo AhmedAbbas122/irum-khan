@@ -27,6 +27,12 @@ export type RedemptionStatus =
 export interface LoyaltyConfig {
   id: number;
   programmeName: string;
+  stampCardEnabled?: boolean;
+  stampMinSpendPkr?: number;
+  stampReward1Count?: number;
+  stampReward1Label?: string;
+  stampReward2Count?: number;
+  stampReward2Label?: string;
   pointsPerUnit: number;
   spendUnitAmount: number;
   welcomeBonusPoints: number;

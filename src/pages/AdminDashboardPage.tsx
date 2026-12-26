@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  GraduationCap,
   Image as ImageIcon,
   LogOut,
   Mail,
@@ -19,6 +20,7 @@ import {
   Scissors,
   Settings,
   ShieldAlert,
+  ShoppingBag,
   Trash2,
   Users,
   X,
@@ -43,20 +45,26 @@ import {
 import {
   adminCreateBlockedDate,
   adminCreateGalleryItem,
+  adminCreateProduct,
   adminCreateService,
   adminCreateStaff,
   adminCreateTestimonial,
   adminDeleteBlockedDate,
   adminDeleteGalleryItem,
   adminDeleteNewsletterSubscriber,
+  adminDeleteProduct,
   adminDeleteService,
   adminDeleteStaff,
   adminDeleteTestimonial,
+  adminFetchAcademyEnquiries,
+  adminFetchProducts,
   adminSaveSettings,
   adminSaveWorkingHours,
+  adminUpdateAcademyEnquiryStatus,
   adminUpdateBooking,
   adminUpdateMessageStatus,
   adminUpdateNewsletterStatus,
+  adminUpdateProduct,
   adminUpdateService,
   fetchAdminOverview,
   verifyAdminAccess,
@@ -70,6 +78,7 @@ import {
 import { fetchNewsletterProviderStatus } from '../lib/newsletter-api';
 import { useSalon } from '../context/SalonContext';
 import type {
+  AcademyEnquiry,
   AdminBooking,
   BlockedDate,
   ContactMessage,
@@ -77,6 +86,7 @@ import type {
   NewsletterProviderStatus,
   NewsletterStatus,
   NewsletterSubscriber,
+  ProductItem,
   SalonService,
   SalonSettings,
   StaffMember,
@@ -101,6 +111,8 @@ type AdminTab =
   | 'bookings'
   | 'rewards'
   | 'services'
+  | 'products'
+  | 'academy'
   | 'staff'
   | 'schedule'
   | 'gallery'
@@ -224,6 +236,22 @@ export function AdminDashboardPage() {
     useState<string>('all');
   const [newsletterSearch, setNewsletterSearch] = useState('');
 
+  // Academy enquiries & Products state
+  const [academyEnquiries, setAcademyEnquiries] = useState<AcademyEnquiry[]>([]);
+  const [loadingAcademy, setLoadingAcademy] = useState(false);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  const [newProduct, setNewProduct] = useState({
+    name: '',
+    brand: 'Kevin Murphy',
+    description: '',
+    priceAmount: '',
+    priceDisplay: '',
+    imageUrl: '',
+    inStock: true,
+    active: true,
+  });
+
   const notify = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
@@ -277,16 +305,34 @@ export function AdminDashboardPage() {
         description: `${creditBooking.serviceName} (${creditBooking.bookingRef})`,
       });
       notify(
-        `Credited +${res.pointsChanged} pts to ${targetMember.rewardsId} (Balance: ${res.newBalance.toLocaleString()} pts)`,
+        spent >= (creditConfig.stampMinSpendPkr || 3000)
+          ? `Recorded visit (+${res.pointsChanged} stamp/credit) for ${targetMember.rewardsId}`
+          : `Recorded visit below PKR ${(creditConfig.stampMinSpendPkr || 3000).toLocaleString('en-PK')} minimum for ${targetMember.rewardsId}`,
       );
       setCreditBooking(null);
       setCreditMember(null);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Failed to credit points.');
+      notify(err instanceof Error ? err.message : 'Failed to update stamp card.');
     } finally {
       setCreditLoading(false);
     }
   };
+
+  const loadAcademyAndProducts = useCallback(async () => {
+    setLoadingAcademy(true);
+    setLoadingProducts(true);
+    try {
+      const [enq, prods] = await Promise.all([
+        adminFetchAcademyEnquiries().catch(() => [] as AcademyEnquiry[]),
+        adminFetchProducts().catch(() => [] as ProductItem[]),
+      ]);
+      setAcademyEnquiries(enq);
+      setProducts(prods);
+    } finally {
+      setLoadingAcademy(false);
+      setLoadingProducts(false);
+    }
+  }, []);
 
   const loadOverview = useCallback(async () => {
     setLoadingOverview(true);
@@ -295,6 +341,7 @@ export function AdminDashboardPage() {
       setOverview(res);
       setHoursDraft(res.workingHours);
       setSettingsDraft(res.settings);
+      await loadAcademyAndProducts();
     } catch (err) {
       setAuthError(
         err instanceof Error ? err.message : 'Unable to load admin data',
@@ -302,7 +349,7 @@ export function AdminDashboardPage() {
     } finally {
       setLoadingOverview(false);
     }
-  }, []);
+  }, [loadAcademyAndProducts]);
 
   const isPreviewOnly = previewMode && !(firebaseUser && authorized);
 
@@ -402,7 +449,9 @@ export function AdminDashboardPage() {
           b.customerName.toLowerCase().includes(q) ||
           b.bookingRef.toLowerCase().includes(q) ||
           b.serviceName.toLowerCase().includes(q) ||
-          b.customerPhone.toLowerCase().includes(q)
+          b.customerPhone.toLowerCase().includes(q) ||
+          (b.branchName || '').toLowerCase().includes(q) ||
+          (b.branchId || '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -707,6 +756,75 @@ export function AdminDashboardPage() {
     }
   };
 
+  const handleAcademyStatusChange = async (docId: string, status: string) => {
+    if (guardPreviewWrite()) return;
+    try {
+      await adminUpdateAcademyEnquiryStatus(docId, status);
+      await loadAcademyAndProducts();
+      notify(`Academy enquiry marked ${status}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update enquiry');
+    }
+  };
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (guardPreviewWrite()) return;
+    try {
+      await adminCreateProduct({
+        name: newProduct.name,
+        brand: newProduct.brand,
+        description: newProduct.description,
+        priceAmount: newProduct.priceAmount
+          ? Number(newProduct.priceAmount)
+          : null,
+        priceDisplay: newProduct.priceDisplay,
+        imageUrl: newProduct.imageUrl,
+        inStock: newProduct.inStock,
+        active: newProduct.active,
+      });
+      setNewProduct({
+        name: '',
+        brand: 'Kevin Murphy',
+        description: '',
+        priceAmount: '',
+        priceDisplay: '',
+        imageUrl: '',
+        inStock: true,
+        active: true,
+      });
+      await Promise.all([loadAcademyAndProducts(), refreshPublicData()]);
+      notify('Product added');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to add product');
+    }
+  };
+
+  const handleToggleProduct = async (
+    prod: ProductItem,
+    patch: Partial<ProductItem>,
+  ) => {
+    if (guardPreviewWrite() || !prod.docId) return;
+    try {
+      await adminUpdateProduct(prod.docId, patch);
+      await Promise.all([loadAcademyAndProducts(), refreshPublicData()]);
+      notify(`Updated ${prod.name}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to update product');
+    }
+  };
+
+  const handleDeleteProduct = async (prod: ProductItem) => {
+    if (guardPreviewWrite() || !prod.docId) return;
+    try {
+      await adminDeleteProduct(prod.docId);
+      await Promise.all([loadAcademyAndProducts(), refreshPublicData()]);
+      notify(`Removed ${prod.name}`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to remove product');
+    }
+  };
+
   const handleToggleNewsletterStatus = async (
     sub: NewsletterSubscriber,
     nextStatus: NewsletterStatus,
@@ -848,8 +966,10 @@ export function AdminDashboardPage() {
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ReactNode }> = [
     { id: 'bookings', label: 'Bookings', icon: <Calendar className="w-4 h-4" /> },
-    { id: 'rewards', label: 'IK Rewards', icon: <Award className="w-4 h-4" /> },
+    { id: 'rewards', label: 'Stamp Card', icon: <Award className="w-4 h-4" /> },
     { id: 'services', label: 'Services & Pricing', icon: <Scissors className="w-4 h-4" /> },
+    { id: 'products', label: 'Products', icon: <ShoppingBag className="w-4 h-4" /> },
+    { id: 'academy', label: 'Academy', icon: <GraduationCap className="w-4 h-4" /> },
     { id: 'staff', label: 'Staff', icon: <Users className="w-4 h-4" /> },
     { id: 'schedule', label: 'Hours & Blocks', icon: <Clock className="w-4 h-4" /> },
     { id: 'gallery', label: 'Gallery & Reviews', icon: <ImageIcon className="w-4 h-4" /> },
@@ -1019,6 +1139,7 @@ export function AdminDashboardPage() {
                       <thead>
                         <tr className="border-b border-[#171513]/15 text-xs tracking-[0.12em] uppercase text-[#A99586]">
                           <th className="py-3 pr-4">Ref</th>
+                          <th className="py-3 pr-4">Branch</th>
                           <th className="py-3 pr-4">Date &amp; Time</th>
                           <th className="py-3 pr-4">Client</th>
                           <th className="py-3 pr-4">Service</th>
@@ -1031,6 +1152,17 @@ export function AdminDashboardPage() {
                           <tr key={b.id} className="hover:bg-[#F5EFE8]/50">
                             <td className="py-3.5 pr-4 tabular-nums font-medium text-xs">
                               {b.bookingRef}
+                            </td>
+                            <td className="py-3.5 pr-4 whitespace-nowrap">
+                              <span
+                                className={`inline-block px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider border ${
+                                  b.branchId === 'f6'
+                                    ? 'bg-[#F6E2E1] text-[#9B322C] border-[#9B322C]/25'
+                                    : 'bg-[#F5EFE8] text-[#171513] border-[#171513]/20'
+                                }`}
+                              >
+                                {b.branchName || (b.branchId === 'f6' ? 'F-6' : 'G-10')}
+                              </span>
                             </td>
                             <td className="py-3.5 pr-4 tabular-nums whitespace-nowrap">
                               <div>{b.appointmentDate}</div>
@@ -1117,7 +1249,7 @@ export function AdminDashboardPage() {
                                   onClick={() => handleOpenCreditBooking(b)}
                                   className="px-2.5 py-1 text-xs bg-[#E8D5C4] text-[#171513] hover:bg-[#9B322C] hover:text-[#F5EFE8]"
                                 >
-                                  Credit Pts
+                                  Add Stamp
                                 </button>
                               )}
                               <button
@@ -1174,7 +1306,7 @@ export function AdminDashboardPage() {
                         Price Visibility Control
                       </h2>
                       <p className="text-xs text-[#171513]/70">
-                        Hide prices globally to show &ldquo;Contact us for pricing&rdquo; or enable public prices.
+                        Hide prices globally to show &ldquo;Price on consultation&rdquo; or display approved prices on both Services and Booking pages.
                       </p>
                     </div>
                     <button
@@ -1410,6 +1542,290 @@ export function AdminDashboardPage() {
                     <span>Add Service</span>
                   </button>
                 </form>
+              </div>
+            )}
+
+            {/* TAB 2B: PRODUCTS MANAGEMENT */}
+            {activeTab === 'products' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div className="lg:col-span-7 bg-white border border-[#171513]/12 p-6 space-y-4">
+                  <div className="border-b border-[#171513]/10 pb-3">
+                    <h2 className="font-serif-editorial text-2xl">
+                      Salon Products Catalogue
+                    </h2>
+                    <p className="text-xs text-[#171513]/70">
+                      The Products page stays hidden from visitors until at least one active product is listed here.
+                    </p>
+                  </div>
+                  {loadingProducts ? (
+                    <p className="text-sm text-[#A99586] py-6">Loading products...</p>
+                  ) : products.length === 0 ? (
+                    <p className="text-sm text-[#A99586] py-6 border border-dashed border-[#171513]/15 text-center">
+                      No products added yet. Add verified products (e.g. Kevin Murphy, Thalgo, Emme) using the form.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {products.map((prod) => (
+                        <div
+                          key={prod.docId}
+                          className="border border-[#171513]/12 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        >
+                          <div className="flex items-start gap-3 min-w-0">
+                            {prod.imageUrl ? (
+                              <img
+                                src={prod.imageUrl}
+                                alt={prod.name}
+                                className="w-16 h-16 object-cover shrink-0 border border-[#171513]/10"
+                              />
+                            ) : (
+                              <div className="w-16 h-16 bg-[#F5EFE8] shrink-0 flex items-center justify-center text-[10px] uppercase text-[#A99586]">
+                                No photo
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-[11px] uppercase tracking-[0.12em] text-[#9B322C]">
+                                {prod.brand}
+                              </p>
+                              <p className="font-serif-editorial text-xl truncate">
+                                {prod.name}
+                              </p>
+                              <p className="text-xs text-[#171513]/70 tabular-nums">
+                                {prod.priceAmount && prod.priceAmount > 0
+                                  ? `PKR ${prod.priceAmount.toLocaleString('en-PK')}`
+                                  : prod.priceDisplay || 'Price on consultation'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleProduct(prod, { inStock: !prod.inStock })
+                              }
+                              className={`h-9 px-3 text-xs border ${
+                                prod.inStock
+                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-700/30'
+                                  : 'bg-[#F5EFE8] text-[#9B322C] border-[#9B322C]/30'
+                              }`}
+                            >
+                              {prod.inStock ? 'In Stock' : 'Out of Stock'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleProduct(prod, { active: !prod.active })
+                              }
+                              className={`h-9 px-3 text-xs border ${
+                                prod.active
+                                  ? 'bg-[#171513] text-[#F5EFE8] border-[#171513]'
+                                  : 'border-[#171513]/20 text-[#171513]/65'
+                              }`}
+                            >
+                              {prod.active ? 'Visible' : 'Hidden'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProduct(prod)}
+                              aria-label={`Delete ${prod.name}`}
+                              className="h-9 w-9 flex items-center justify-center border border-[#9B322C]/30 text-[#9B322C] hover:bg-[#9B322C] hover:text-white"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleCreateProduct}
+                  className="lg:col-span-5 bg-white border border-[#171513]/12 p-6 space-y-4 self-start"
+                >
+                  <h3 className="font-serif-editorial text-2xl">Add Product</h3>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Product Name *"
+                    value={newProduct.name}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, name: e.target.value })
+                    }
+                    className="w-full h-11 px-3 border border-[#171513]/20 text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    list="salon-product-brands"
+                    placeholder="Brand (e.g. Kevin Murphy) *"
+                    value={newProduct.brand}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, brand: e.target.value })
+                    }
+                    className="w-full h-11 px-3 border border-[#171513]/20 text-sm"
+                  />
+                  <datalist id="salon-product-brands">
+                    <option value="Kevin Murphy" />
+                    <option value="Thalgo" />
+                    <option value="Emme" />
+                  </datalist>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Approved Price in PKR (optional)"
+                    value={newProduct.priceAmount}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, priceAmount: e.target.value })
+                    }
+                    className="w-full h-11 px-3 border border-[#171513]/20 text-sm tabular-nums"
+                  />
+                  <input
+                    type="url"
+                    placeholder="Photo URL (https://...)"
+                    value={newProduct.imageUrl}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, imageUrl: e.target.value })
+                    }
+                    className="w-full h-11 px-3 border border-[#171513]/20 text-sm"
+                  />
+                  <textarea
+                    rows={3}
+                    placeholder="Short product description (optional)"
+                    value={newProduct.description}
+                    onChange={(e) =>
+                      setNewProduct({
+                        ...newProduct,
+                        description: e.target.value,
+                      })
+                    }
+                    className="w-full p-3 border border-[#171513]/20 text-sm"
+                  />
+                  <div className="flex items-center gap-6 text-xs">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newProduct.inStock}
+                        onChange={(e) =>
+                          setNewProduct({
+                            ...newProduct,
+                            inStock: e.target.checked,
+                          })
+                        }
+                      />
+                      <span>In Stock</span>
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={newProduct.active}
+                        onChange={(e) =>
+                          setNewProduct({
+                            ...newProduct,
+                            active: e.target.checked,
+                          })
+                        }
+                      />
+                      <span>Visible on /products</span>
+                    </label>
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full h-11 bg-[#9B322C] text-[#F5EFE8] text-xs tracking-[0.16em] uppercase"
+                  >
+                    Add Product
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* TAB 2C: ACADEMY ENQUIRIES */}
+            {activeTab === 'academy' && (
+              <div className="bg-white border border-[#171513]/12 p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#171513]/10 pb-4">
+                  <div>
+                    <h2 className="font-serif-editorial text-2xl">
+                      Academy Enquiries (Separate from Salon Bookings)
+                    </h2>
+                    <p className="text-xs text-[#171513]/70">
+                      Students who submit the admission enquiry form on /academy appear here.
+                    </p>
+                  </div>
+                  <span className="text-xs uppercase tracking-[0.12em] text-[#A99586] tabular-nums">
+                    {academyEnquiries.length} Total Enquiries
+                  </span>
+                </div>
+                {loadingAcademy ? (
+                  <p className="text-sm text-[#A99586] py-6">Loading enquiries...</p>
+                ) : academyEnquiries.length === 0 ? (
+                  <p className="text-sm text-[#A99586] py-10 text-center border border-dashed border-[#171513]/15">
+                    No academy enquiries received yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#171513]/15 text-xs tracking-[0.12em] uppercase text-[#A99586]">
+                          <th className="py-3 pr-4">Student</th>
+                          <th className="py-3 pr-4">Course &amp; Branch</th>
+                          <th className="py-3 pr-4">Message</th>
+                          <th className="py-3 pr-4">Date</th>
+                          <th className="py-3 text-right">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#171513]/10">
+                        {academyEnquiries.map((enq) => (
+                          <tr key={enq.docId} className="hover:bg-[#F5EFE8]/50">
+                            <td className="py-3.5 pr-4">
+                              <div className="font-medium">{enq.name}</div>
+                              <div className="text-xs text-[#A99586] tabular-nums">
+                                <a
+                                  href={`tel:${enq.phone.replace(/\s+/g, '')}`}
+                                  className="underline hover:text-[#9B322C]"
+                                >
+                                  {enq.phone}
+                                </a>
+                                {enq.email ? ` · ${enq.email}` : ''}
+                              </div>
+                            </td>
+                            <td className="py-3.5 pr-4">
+                              <div className="font-medium text-xs">
+                                {enq.courseName}
+                              </div>
+                              <div className="text-xs text-[#9B322C]">
+                                Branch: {enq.preferredBranch}
+                              </div>
+                            </td>
+                            <td className="py-3.5 pr-4 text-xs text-[#171513]/75 max-w-xs">
+                              {enq.message || '—'}
+                            </td>
+                            <td className="py-3.5 pr-4 text-xs tabular-nums text-[#A99586] whitespace-nowrap">
+                              {enq.createdAt.slice(0, 10)}
+                            </td>
+                            <td className="py-3.5 text-right whitespace-nowrap">
+                              <select
+                                aria-label={`Status for ${enq.name}`}
+                                value={enq.status}
+                                onChange={(e) => {
+                                  if (!enq.docId) return;
+                                  handleAcademyStatusChange(
+                                    enq.docId,
+                                    e.target.value,
+                                  );
+                                }}
+                                className="h-9 px-2.5 border border-[#171513]/20 text-xs bg-white uppercase tracking-wider"
+                              >
+                                <option value="new">New</option>
+                                <option value="contacted">Contacted</option>
+                                <option value="enrolled">Enrolled</option>
+                                <option value="closed">Closed</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1951,10 +2367,11 @@ export function AdminDashboardPage() {
                     </label>
                     <label className="space-y-1 text-xs">
                       <span className="uppercase tracking-wider text-[#A99586]">
-                        Email
+                        Public Email (leave blank to hide)
                       </span>
                       <input
                         type="email"
+                        placeholder="Optional new email address"
                         value={settingsDraft.email}
                         onChange={(e) =>
                           setSettingsDraft({
@@ -1967,7 +2384,7 @@ export function AdminDashboardPage() {
                     </label>
                     <label className="space-y-1 text-xs sm:col-span-2">
                       <span className="uppercase tracking-wider text-[#A99586]">
-                        Street Address
+                        Street Address (G-10 Main Branch)
                       </span>
                       <input
                         type="text"
@@ -1983,7 +2400,7 @@ export function AdminDashboardPage() {
                     </label>
                     <label className="space-y-1 text-xs">
                       <span className="uppercase tracking-wider text-[#A99586]">
-                        Instagram Handle
+                        Salon Instagram Handle
                       </span>
                       <input
                         type="text"
@@ -2015,6 +2432,81 @@ export function AdminDashboardPage() {
                         className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
                       />
                     </label>
+                    <div className="sm:col-span-2 border-t border-[#171513]/10 pt-4 mt-1">
+                      <p className="text-xs uppercase tracking-wider text-[#9B322C] font-medium mb-3">
+                        Meet Irum Khan Media &amp; Personal Instagram
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <label className="space-y-1 text-xs">
+                          <span className="uppercase tracking-wider text-[#A99586]">
+                            Irum Khan Photo URL
+                          </span>
+                          <input
+                            type="url"
+                            placeholder="https://..."
+                            value={settingsDraft.irumPhotoUrl || ''}
+                            onChange={(e) =>
+                              setSettingsDraft({
+                                ...settingsDraft,
+                                irumPhotoUrl: e.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 border border-[#171513]/20 text-sm"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs">
+                          <span className="uppercase tracking-wider text-[#A99586]">
+                            Irum Khan Short Video URL
+                          </span>
+                          <input
+                            type="url"
+                            placeholder="https://... (mp4 or video link)"
+                            value={settingsDraft.irumVideoUrl || ''}
+                            onChange={(e) =>
+                              setSettingsDraft({
+                                ...settingsDraft,
+                                irumVideoUrl: e.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 border border-[#171513]/20 text-sm"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs">
+                          <span className="uppercase tracking-wider text-[#A99586]">
+                            Personal Instagram Handle
+                          </span>
+                          <input
+                            type="text"
+                            placeholder="Leave blank to hide"
+                            value={settingsDraft.irumInstagramHandle || ''}
+                            onChange={(e) =>
+                              setSettingsDraft({
+                                ...settingsDraft,
+                                irumInstagramHandle: e.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 border border-[#171513]/20 text-sm"
+                          />
+                        </label>
+                        <label className="space-y-1 text-xs">
+                          <span className="uppercase tracking-wider text-[#A99586]">
+                            Personal Instagram URL
+                          </span>
+                          <input
+                            type="url"
+                            placeholder="https://www.instagram.com/..."
+                            value={settingsDraft.irumInstagramUrl || ''}
+                            onChange={(e) =>
+                              setSettingsDraft({
+                                ...settingsDraft,
+                                irumInstagramUrl: e.target.value,
+                              })
+                            }
+                            className="w-full h-10 px-3 border border-[#171513]/20 text-sm"
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
                   <label className="flex items-center gap-2 text-xs pt-2">
                     <input
@@ -2402,7 +2894,7 @@ export function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Credit Booking Visit Points Modal */}
+      {/* Add Visit Stamp Modal */}
       {creditBooking && (
         <div className="fixed inset-0 z-50 bg-[#0D0C0B]/70 flex items-center justify-center p-4">
           <form
@@ -2411,7 +2903,7 @@ export function AdminDashboardPage() {
           >
             <div className="flex items-center justify-between">
               <h3 className="font-serif-editorial text-2xl">
-                Credit Visit Points · {creditBooking.bookingRef}
+                Add Digital Stamp · {creditBooking.bookingRef}
               </h3>
               <button
                 type="button"
@@ -2426,19 +2918,22 @@ export function AdminDashboardPage() {
               <p className="font-medium text-sm text-[#171513]">
                 {creditBooking.customerName}
               </p>
-              <p className="tabular-nums">{creditBooking.customerPhone}</p>
+              <p className="tabular-nums">
+                {creditBooking.customerPhone} · Branch:{' '}
+                {creditBooking.branchName || (creditBooking.branchId === 'f6' ? 'F-6' : 'G-10')}
+              </p>
               <p className="text-[#9B322C]">
                 {creditLoading
-                  ? 'Checking IK Rewards account...'
+                  ? 'Checking digital stamp card...'
                   : creditMember
-                    ? `Existing Member: ${creditMember.rewardsId} (${creditMember.pointsBalance.toLocaleString()} pts)`
-                    : `Not yet enrolled — will auto-enroll (+${creditConfig.welcomeBonusPoints} welcome pts) and credit visit points.`}
+                    ? `Existing Card: ${creditMember.rewardsId} (${creditMember.pointsBalance.toLocaleString()} stamps)`
+                    : 'Not yet enrolled — will create a digital stamp card and record this paid visit.'}
               </p>
             </div>
 
             <label className="block space-y-1 text-xs">
               <span className="uppercase tracking-wider text-[#A99586]">
-                Final Salon Invoice Total (PKR) *
+                Final Paid Visit Total (PKR) *
               </span>
               <input
                 type="number"
@@ -2451,14 +2946,16 @@ export function AdminDashboardPage() {
             </label>
 
             <p className="text-xs text-[#171513]/80 tabular-nums">
-              Visit Points to Award:{' '}
+              Rule: 1 stamp for every paid visit of PKR{' '}
+              {(creditConfig.stampMinSpendPkr || 3000).toLocaleString('en-PK')}{' '}
+              or more.{' '}
               <strong className="text-[#9B322C]">
-                +
                 {calculatePointsFromSpend(
                   Number(creditSpendPkr) || 0,
                   creditConfig,
-                ).toLocaleString()}{' '}
-                pts
+                ) > 0
+                  ? `+${calculatePointsFromSpend(Number(creditSpendPkr) || 0, creditConfig)} stamp(s)`
+                  : 'Below minimum (0 stamps)'}
               </strong>
             </p>
 
@@ -2475,7 +2972,7 @@ export function AdminDashboardPage() {
                 disabled={creditLoading}
                 className="px-5 py-2 text-xs uppercase bg-[#9B322C] text-[#F5EFE8] disabled:opacity-50"
               >
-                {creditLoading ? 'Processing...' : 'Credit Points'}
+                {creditLoading ? 'Saving...' : 'Save Stamp'}
               </button>
             </div>
           </form>

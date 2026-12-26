@@ -62,6 +62,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'salonName', 'tagline', 'phonePrimary', 'phoneWhatsapp',
           'email', 'address', 'instagramHandle', 'instagramUrl',
+          'irumPhotoUrl', 'irumVideoUrl', 'irumInstagramHandle', 'irumInstagramUrl',
           'showPrices', 'allowStaffSelection', 'cancellationHours',
           'bookingNoticeText', 'updatedAt'
         ])
@@ -70,10 +71,14 @@ service cloud.firestore {
         && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200
         && data.phonePrimary is string && data.phonePrimary.size() >= 5 && data.phonePrimary.size() <= 40
         && data.phoneWhatsapp is string && data.phoneWhatsapp.size() >= 5 && data.phoneWhatsapp.size() <= 40
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.email is string && data.email.size() <= 180
         && data.address is string && data.address.size() >= 5 && data.address.size() <= 300
         && data.instagramHandle is string && data.instagramHandle.size() <= 80
         && data.instagramUrl is string && data.instagramUrl.size() <= 300
+        && (!('irumPhotoUrl' in data) || data.irumPhotoUrl == null || (data.irumPhotoUrl is string && data.irumPhotoUrl.size() <= 500))
+        && (!('irumVideoUrl' in data) || data.irumVideoUrl == null || (data.irumVideoUrl is string && data.irumVideoUrl.size() <= 500))
+        && (!('irumInstagramHandle' in data) || data.irumInstagramHandle == null || (data.irumInstagramHandle is string && data.irumInstagramHandle.size() <= 80))
+        && (!('irumInstagramUrl' in data) || data.irumInstagramUrl == null || (data.irumInstagramUrl is string && data.irumInstagramUrl.size() <= 300))
         && data.showPrices is bool
         && data.allowStaffSelection is bool
         && data.cancellationHours is int && data.cancellationHours >= 0 && data.cancellationHours <= 168
@@ -180,7 +185,8 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'slotId', 'bookingRef', 'serviceId', 'serviceName', 'staffId', 'staffName',
+          'id', 'slotId', 'bookingRef', 'branchId', 'branchName',
+          'serviceId', 'serviceName', 'staffId', 'staffName',
           'appointmentDate', 'startTime', 'endTime', 'durationMinutes',
           'customerName', 'customerPhone', 'customerEmail', 'notes',
           'bookingType', 'serviceDetailsData', 'estimatedTotal', 'status',
@@ -189,6 +195,8 @@ service cloud.firestore {
         && data.id is int
         && isValidId(data.slotId)
         && data.bookingRef is string && data.bookingRef.size() >= 6 && data.bookingRef.size() <= 40 && data.bookingRef.matches('^IKS-[0-9]{6}-[A-Z0-9]{5}$')
+        && (!('branchId' in data) || data.branchId in ['g10', 'f6'])
+        && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 40))
         && data.serviceId is int
         && data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 200
         && (!('staffId' in data) || data.staffId == null || data.staffId is int)
@@ -215,10 +223,11 @@ service cloud.firestore {
           'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'appointmentDate', 'startTime', 'endTime',
+          'id', 'branchId', 'appointmentDate', 'startTime', 'endTime',
           'staffId', 'status', 'createdAt', 'updatedAt'
         ])
         && data.id is int
+        && (!('branchId' in data) || data.branchId in ['g10', 'f6'])
         && data.appointmentDate is string && data.appointmentDate.size() == 10 && data.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-9]{2}:[0-9]{2}$')
         && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^[0-9]{2}:[0-9]{2}$')
@@ -248,6 +257,46 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'brand', 'inStock', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'brand', 'description', 'priceAmount', 'priceDisplay',
+          'inStock', 'imageUrl', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 100
+        && (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 600))
+        && (!('priceAmount' in data) || data.priceAmount == null || (data.priceAmount is int && data.priceAmount >= 0))
+        && (!('priceDisplay' in data) || data.priceDisplay == null || (data.priceDisplay is string && data.priceDisplay.size() <= 80))
+        && (!('imageUrl' in data) || data.imageUrl == null || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && data.inStock is bool
+        && data.active is bool
+        && data.sortOrder is int && data.sortOrder >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyEnquiry(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'phone', 'email', 'courseName', 'preferredBranch', 'message', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'phone', 'email', 'courseName', 'preferredBranch', 'message', 'status', 'createdAt'
+        ])
+        && data.id is int
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32
+        && data.email is string && data.email.size() <= 180
+        && data.courseName is string && data.courseName.size() >= 2 && data.courseName.size() <= 160
+        && data.preferredBranch is string && data.preferredBranch.size() >= 2 && data.preferredBranch.size() <= 40
+        && data.message is string && data.message.size() <= 1500
+        && data.status in ['new', 'contacted', 'enrolled', 'closed']
+        && data.createdAt is timestamp;
+    }
+
     function isValidLoyaltyConfig(data) {
       return data.keys().hasAll([
           'id', 'programmeName', 'pointsPerUnit', 'spendUnitAmount',
@@ -258,7 +307,10 @@ service cloud.firestore {
           'silverBenefits', 'goldBenefits', 'platinumBenefits', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'programmeName', 'pointsPerUnit', 'spendUnitAmount',
+          'id', 'programmeName',
+          'stampCardEnabled', 'stampMinSpendPkr', 'stampReward1Count',
+          'stampReward1Label', 'stampReward2Count', 'stampReward2Label',
+          'pointsPerUnit', 'spendUnitAmount',
           'welcomeBonusPoints', 'birthdayBonusPoints', 'referralBonusPoints',
           'refereeBonusPoints', 'activeCampaignActive', 'activeCampaignTitle',
           'activeCampaignDescription', 'activeCampaignBonusPoints',
@@ -267,6 +319,12 @@ service cloud.firestore {
         ])
         && data.id is int
         && data.programmeName is string && data.programmeName.size() >= 2 && data.programmeName.size() <= 120
+        && (!('stampCardEnabled' in data) || data.stampCardEnabled is bool)
+        && (!('stampMinSpendPkr' in data) || (data.stampMinSpendPkr is int && data.stampMinSpendPkr >= 100 && data.stampMinSpendPkr <= 100000))
+        && (!('stampReward1Count' in data) || (data.stampReward1Count is int && data.stampReward1Count >= 1 && data.stampReward1Count <= 50))
+        && (!('stampReward1Label' in data) || (data.stampReward1Label is string && data.stampReward1Label.size() <= 140))
+        && (!('stampReward2Count' in data) || (data.stampReward2Count is int && data.stampReward2Count >= 2 && data.stampReward2Count <= 100))
+        && (!('stampReward2Label' in data) || (data.stampReward2Label is string && data.stampReward2Label.size() <= 140))
         && data.pointsPerUnit is int && data.pointsPerUnit >= 1 && data.pointsPerUnit <= 1000
         && data.spendUnitAmount is int && data.spendUnitAmount >= 100 && data.spendUnitAmount <= 100000
         && data.welcomeBonusPoints is int && data.welcomeBonusPoints >= 0 && data.welcomeBonusPoints <= 5000
@@ -278,8 +336,8 @@ service cloud.firestore {
         && data.activeCampaignDescription is string && data.activeCampaignDescription.size() <= 400
         && data.activeCampaignBonusPoints is int && data.activeCampaignBonusPoints >= 0 && data.activeCampaignBonusPoints <= 5000
         && data.tierSilverMin is int && data.tierSilverMin >= 0 && data.tierSilverMin <= 100000
-        && data.tierGoldMin is int && data.tierGoldMin >= 100 && data.tierGoldMin <= 100000
-        && data.tierPlatinumMin is int && data.tierPlatinumMin >= 200 && data.tierPlatinumMin <= 200000
+        && data.tierGoldMin is int && data.tierGoldMin >= 1 && data.tierGoldMin <= 100000
+        && data.tierPlatinumMin is int && data.tierPlatinumMin >= 2 && data.tierPlatinumMin <= 200000
         && data.silverBenefits is string && data.silverBenefits.size() <= 300
         && data.goldBenefits is string && data.goldBenefits.size() <= 300
         && data.platinumBenefits is string && data.platinumBenefits.size() <= 300
@@ -485,8 +543,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'salonName', 'tagline', 'phonePrimary', 'phoneWhatsapp', 'email',
-          'address', 'instagramHandle', 'instagramUrl', 'showPrices',
-          'allowStaffSelection', 'cancellationHours', 'bookingNoticeText', 'updatedAt'
+          'address', 'instagramHandle', 'instagramUrl',
+          'irumPhotoUrl', 'irumVideoUrl', 'irumInstagramHandle', 'irumInstagramUrl',
+          'showPrices', 'allowStaffSelection', 'cancellationHours',
+          'bookingNoticeText', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(settingId);
     }
@@ -585,7 +645,7 @@ service cloud.firestore {
 
     match /bookings/{bookingKey} {
       allow list: if isAdmin();
-      allow get: if isAdmin() || isValidBookingLookupKey(bookingKey);
+      allow get: if isAdmin();
       allow create: if isValidBookingLookupKey(bookingKey)
         && isValidBooking(incoming())
         && incoming().status == 'pending'
@@ -593,26 +653,17 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/bookingSlots/$(incoming().slotId))
         && getAfter(/databases/$(database)/documents/bookingSlots/$(incoming().slotId)/auth/token).data.bookingKey == bookingKey;
-      allow update: if isValidBookingLookupKey(bookingKey)
+      allow update: if isAdmin()
+        && isValidBookingLookupKey(bookingKey)
         && isValidBooking(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().slotId == existing().slotId
         && incoming().bookingRef == existing().bookingRef
         && incoming().customerEmail == existing().customerEmail
-        && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'appointmentDate', 'startTime', 'endTime', 'staffId', 'staffName', 'updatedAt'
-          ]))
-          ||
-          (existing().status in ['pending', 'confirmed']
-            && (
-              (incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-              ||
-              (incoming().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['appointmentDate', 'startTime', 'endTime', 'status', 'updatedAt']))
-            )
-          )
-        )
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'appointmentDate', 'startTime', 'endTime', 'staffId', 'staffName', 'updatedAt'
+        ])
         && getAfter(/databases/$(database)/documents/bookingSlots/$(existing().slotId)).data.status == incoming().status
         && getAfter(/databases/$(database)/documents/bookingSlots/$(existing().slotId)).data.updatedAt == request.time;
       allow delete: if isAdmin() && isValidBookingLookupKey(bookingKey);
@@ -628,24 +679,14 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && existsAfter(/databases/$(database)/documents/bookingSlots/$(slotId)/auth/token)
         && existsAfter(/databases/$(database)/documents/bookings/$(getAfter(/databases/$(database)/documents/bookingSlots/$(slotId)/auth/token).data.bookingKey));
-      allow update: if isValidId(slotId)
+      allow update: if isAdmin()
+        && isValidId(slotId)
         && isValidBookingSlot(incoming())
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'appointmentDate', 'startTime', 'endTime', 'staffId', 'updatedAt'
-          ]))
-          ||
-          (existing().status in ['pending', 'confirmed']
-            && (
-              (incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
-              ||
-              (incoming().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['appointmentDate', 'startTime', 'endTime', 'status', 'updatedAt']))
-            )
-            && getAfter(/databases/$(database)/documents/bookings/$(get(/databases/$(database)/documents/bookingSlots/$(slotId)/auth/token).data.bookingKey)).data.updatedAt == request.time
-          )
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'appointmentDate', 'startTime', 'endTime', 'staffId', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(slotId);
 
       match /auth/{authId} {
@@ -674,7 +715,42 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(messageId);
     }
 
-    // 5. Irum Khan Rewards Collections
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'brand', 'description', 'priceAmount', 'priceDisplay',
+          'inStock', 'imageUrl', 'active', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /academyEnquiries/{enquiryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidAcademyEnquiry(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(enquiryId)
+        && isValidAcademyEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(enquiryId);
+    }
+
+    // 5. Irum Khan Digital Stamp Card Collections
     match /loyaltyConfig/{configId} {
       allow get: if isValidId(configId);
       allow list: if isAdmin();
@@ -688,7 +764,10 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'programmeName', 'pointsPerUnit', 'spendUnitAmount',
+          'programmeName',
+          'stampCardEnabled', 'stampMinSpendPkr', 'stampReward1Count',
+          'stampReward1Label', 'stampReward2Count', 'stampReward2Label',
+          'pointsPerUnit', 'spendUnitAmount',
           'welcomeBonusPoints', 'birthdayBonusPoints', 'referralBonusPoints',
           'refereeBonusPoints', 'activeCampaignActive', 'activeCampaignTitle',
           'activeCampaignDescription', 'activeCampaignBonusPoints',
@@ -721,9 +800,9 @@ service cloud.firestore {
     }
 
     match /loyaltyPhoneIndex/{phoneHash} {
-      allow get: if isAdmin() || isValidLookupKey(phoneHash);
-      allow list: if isAdmin();
-      allow create: if isValidLookupKey(phoneHash)
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidLookupKey(phoneHash)
         && isValidLoyaltyPhoneIndex(incoming())
         && incoming().createdAt == request.time
         && existsAfter(/databases/$(database)/documents/loyaltyMembers/$(incoming().memberKey));
@@ -736,33 +815,16 @@ service cloud.firestore {
     }
 
     match /loyaltyMembers/{memberKey} {
-      allow get: if isAdmin() || isValidLookupKey(memberKey);
-      allow list: if isAdmin();
-      allow create: if isValidLookupKey(memberKey)
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidLookupKey(memberKey)
         && isValidLoyaltyMember(incoming())
         && incoming().memberKey == memberKey
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && existsAfter(/databases/$(database)/documents/loyaltyPhoneIndex/$(incoming().phoneHash))
-        && (
-          isAdmin()
-          || (
-            incoming().lifetimeRedeemed == 0
-            && incoming().visitsCount == 0
-            && incoming().tier == 'Silver'
-            && incoming().status == 'active'
-            && incoming().referralCredited == false
-            && incoming().pointsBalance == incoming().lifetimeEarned
-            && (
-              (exists(/databases/$(database)/documents/loyaltyConfig/main)
-                && incoming().pointsBalance == get(/databases/$(database)/documents/loyaltyConfig/main).data.welcomeBonusPoints)
-              || (!exists(/databases/$(database)/documents/loyaltyConfig/main)
-                && incoming().pointsBalance >= 0
-                && incoming().pointsBalance <= 250)
-            )
-          )
-        );
-      allow update: if isValidLookupKey(memberKey)
+        && existsAfter(/databases/$(database)/documents/loyaltyPhoneIndex/$(incoming().phoneHash));
+      allow update: if isAdmin()
+        && isValidLookupKey(memberKey)
         && isValidLoyaltyMember(incoming())
         && incoming().id == existing().id
         && incoming().memberKey == existing().memberKey
@@ -770,69 +832,35 @@ service cloud.firestore {
         && incoming().referralCode == existing().referralCode
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
-            'fullName', 'phone', 'phoneNormalized', 'phoneHash', 'email',
-            'birthdayMonthDay', 'pointsBalance', 'lifetimeEarned',
-            'lifetimeRedeemed', 'visitsCount', 'tier', 'status',
-            'referralCredited', 'lastVisitDate', 'notes', 'updatedAt'
-          ]))
-          ||
-          (existing().status == 'active'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['pointsBalance', 'lifetimeRedeemed', 'updatedAt'])
-            && incoming().pointsBalance < existing().pointsBalance
-            && incoming().pointsBalance >= 0
-            && incoming().lifetimeRedeemed == existing().lifetimeRedeemed + (existing().pointsBalance - incoming().pointsBalance)
-          )
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'phone', 'phoneNormalized', 'phoneHash', 'email',
+          'birthdayMonthDay', 'pointsBalance', 'lifetimeEarned',
+          'lifetimeRedeemed', 'visitsCount', 'tier', 'status',
+          'referralCredited', 'lastVisitDate', 'notes', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidLookupKey(memberKey);
 
       match /transactions/{txId} {
-        allow get: if isAdmin() || (isValidLookupKey(memberKey) && isValidId(txId));
-        allow list: if isAdmin() || isValidLookupKey(memberKey);
-        allow create: if isValidLookupKey(memberKey)
+        allow get, list: if isAdmin();
+        allow create: if isAdmin()
+          && isValidLookupKey(memberKey)
           && isValidId(txId)
           && isValidLoyaltyTransaction(incoming())
           && incoming().memberKey == memberKey
-          && incoming().createdAt == request.time
-          && (
-            isAdmin()
-            || (
-              incoming().type == 'earn'
-              && incoming().category == 'welcome'
-              && existsAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey))
-              && incoming().points == getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
-              && incoming().balanceAfter == incoming().points
-            )
-            || (
-              incoming().type == 'redeem'
-              && incoming().category == 'redemption'
-              && incoming().points < 0
-              && exists(/databases/$(database)/documents/loyaltyMembers/$(memberKey))
-              && getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
-                 == get(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance + incoming().points
-              && incoming().balanceAfter == getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
-            )
-          );
+          && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isAdmin() && isValidLookupKey(memberKey) && isValidId(txId);
       }
 
       match /redemptions/{redemptionId} {
-        allow get: if isAdmin() || (isValidLookupKey(memberKey) && isValidId(redemptionId));
-        allow list: if isAdmin() || isValidLookupKey(memberKey);
-        allow create: if isValidLookupKey(memberKey)
+        allow get, list: if isAdmin();
+        allow create: if isAdmin()
+          && isValidLookupKey(memberKey)
           && isValidId(redemptionId)
           && isValidLoyaltyRedemption(incoming())
           && incoming().memberKey == memberKey
-          && incoming().status == 'pending'
           && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time
-          && exists(/databases/$(database)/documents/loyaltyRewards/$(incoming().rewardDocId))
-          && get(/databases/$(database)/documents/loyaltyRewards/$(incoming().rewardDocId)).data.active == true
-          && incoming().pointsCost == get(/databases/$(database)/documents/loyaltyRewards/$(incoming().rewardDocId)).data.pointsRequired
-          && getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
-             == get(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance - incoming().pointsCost;
+          && incoming().updatedAt == request.time;
         allow update: if isAdmin()
           && isValidLookupKey(memberKey)
           && isValidId(redemptionId)
@@ -863,8 +891,7 @@ service cloud.firestore {
 
     // 6. Free Salon Newsletter Collections
     match /newsletterIndex/{subscriberKey} {
-      allow get: if isAdmin() || isValidLookupKey(subscriberKey);
-      allow list: if isAdmin();
+      allow get, list: if isAdmin();
       allow create: if isValidLookupKey(subscriberKey)
         && isValidNewsletterIndex(incoming())
         && incoming().subscriberKey == subscriberKey

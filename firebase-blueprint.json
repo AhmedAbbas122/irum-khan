@@ -39,6 +39,10 @@
         "address": { "type": "string", "minLength": 5, "maxLength": 300 },
         "instagramHandle": { "type": "string", "maxLength": 80 },
         "instagramUrl": { "type": "string", "maxLength": 300 },
+        "irumPhotoUrl": { "type": "string", "maxLength": 500 },
+        "irumVideoUrl": { "type": "string", "maxLength": 500 },
+        "irumInstagramHandle": { "type": "string", "maxLength": 80 },
+        "irumInstagramUrl": { "type": "string", "maxLength": 300 },
         "showPrices": { "type": "boolean" },
         "allowStaffSelection": { "type": "boolean" },
         "cancellationHours": { "type": "integer" },
@@ -184,6 +188,8 @@
         "id": { "type": "integer" },
         "slotId": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
         "bookingRef": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^IKS-[0-9]{6}-[A-Z0-9]{5}$" },
+        "branchId": { "type": "string", "enum": ["g10", "f6"] },
+        "branchName": { "type": "string", "maxLength": 40 },
         "serviceId": { "type": "integer" },
         "serviceName": { "type": "string", "minLength": 2, "maxLength": 200 },
         "staffId": { "type": "integer" },
@@ -228,6 +234,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "integer" },
+        "branchId": { "type": "string", "enum": ["g10", "f6"] },
         "appointmentDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
         "startTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
         "endTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
@@ -279,6 +286,12 @@
       "properties": {
         "id": { "type": "integer" },
         "programmeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "stampCardEnabled": { "type": "boolean" },
+        "stampMinSpendPkr": { "type": "integer" },
+        "stampReward1Count": { "type": "integer" },
+        "stampReward1Label": { "type": "string", "maxLength": 140 },
+        "stampReward2Count": { "type": "integer" },
+        "stampReward2Label": { "type": "string", "maxLength": 140 },
         "pointsPerUnit": { "type": "integer" },
         "spendUnitAmount": { "type": "integer" },
         "welcomeBonusPoints": { "type": "integer" },
@@ -540,6 +553,43 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProductItem": {
+      "title": "ProductItem",
+      "description": "Retail salon product managed in the admin dashboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 600 },
+        "priceAmount": { "type": "integer" },
+        "priceDisplay": { "type": "string", "maxLength": 80 },
+        "inStock": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "brand", "inStock", "active", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AcademyEnquiry": {
+      "title": "AcademyEnquiry",
+      "description": "Pivot Point Academy admission enquiry, kept separate from salon bookings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 180 },
+        "courseName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "preferredBranch": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["new", "contacted", "enrolled", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "phone", "email", "courseName", "preferredBranch", "message", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -622,6 +672,14 @@
     "/newsletterSubscribers/{subscriberKey}": {
       "schema": { "$ref": "#/entities/NewsletterSubscriber" },
       "description": "Private newsletter subscriber contact list readable and exportable only by administrators."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductItem" },
+      "description": "Active retail salon products publicly readable; admin-managed."
+    },
+    "/academyEnquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/AcademyEnquiry" },
+      "description": "Private Pivot Point Academy admission enquiries readable only by administrators."
     }
   }
 }

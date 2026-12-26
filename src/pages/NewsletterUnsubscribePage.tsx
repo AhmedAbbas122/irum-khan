@@ -182,8 +182,25 @@ export function NewsletterUnsubscribePage() {
         )}
 
         <p className="text-[11px] text-[#A99586] leading-relaxed">
-          Need help directly? Reach our salon concierge at{' '}
-          <span className="text-[#171513]">info@irumkhan.com</span>.
+          Need help directly? Message us on WhatsApp at{' '}
+          <a
+            href="https://wa.me/923334113322?text=Hi%2C%20I%20need%20help%20with%20my%20newsletter%20subscription%20at%20G-10."
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#171513] underline"
+          >
+            G-10 (0333 4113322)
+          </a>{' '}
+          or{' '}
+          <a
+            href="https://wa.me/923314113322?text=Hi%2C%20I%20need%20help%20with%20my%20newsletter%20subscription%20at%20F-6."
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#171513] underline"
+          >
+            F-6 (0331 4113322)
+          </a>
+          .
         </p>
       </div>
     </div>

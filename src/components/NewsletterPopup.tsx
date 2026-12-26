@@ -82,7 +82,7 @@ export function NewsletterPopup() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 18, scale: 0.98 }}
           transition={{ duration: 0.32, ease: LUXURY_EASE }}
-          className="fixed bottom-5 right-5 z-40 w-[calc(100vw-2.5rem)] max-w-sm rounded-2xl bg-[#F5EFE8] border border-[#171513]/15 shadow-[0_24px_60px_-20px_rgba(13,12,11,0.35)] p-5 text-[#171513] print:hidden"
+          className="fixed bottom-20 sm:bottom-24 right-4 sm:right-6 z-40 w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-[#F5EFE8] border border-[#171513]/15 shadow-[0_24px_60px_-20px_rgba(13,12,11,0.35)] p-5 text-[#171513] print:hidden"
         >
           <button
             type="button"

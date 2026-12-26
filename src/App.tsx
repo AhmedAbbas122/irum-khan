@@ -3,10 +3,13 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { SalonProvider, useSalon } from './context/SalonContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { ServiceDetailPage } from './pages/ServiceDetailPage';
+import { AcademyPage } from './pages/AcademyPage';
+import { ProductsPage } from './pages/ProductsPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { BookingPage } from './pages/BookingPage';
 import { ContactPage } from './pages/ContactPage';
@@ -51,34 +54,40 @@ function AppRouter() {
 
   useEffect(() => {
     const titles: Record<string, string> = {
-      '/': 'Irum Khan Salon & Academy — Luxury Beauty, Bridal & Hair',
-      '/about': 'About Us — Irum Khan Salon & Academy',
+      '/': 'Irum Khan Salon & Academy — Hair, Makeup & Skin in Islamabad',
+      '/about': 'Meet Irum Khan — Irum Khan Salon & Academy',
+      '/meet-irum-khan': 'Meet Irum Khan — Irum Khan Salon & Academy',
       '/services': 'Services — Irum Khan Salon & Academy',
+      '/academy': 'Academy — Pivot Point Training at Irum Khan Salon',
+      '/products': 'Products — Irum Khan Salon & Academy',
       '/gifts': 'Gift Vouchers & Experiences — Irum Khan Salon & Academy',
-      '/rewards': 'Irum Khan Rewards — Customer Loyalty & Points Redemption',
+      '/rewards': 'Digital Stamp Card & Rewards — Irum Khan Salon & Academy',
       '/gallery': 'Gallery & Work — Irum Khan Salon & Academy',
       '/newsletter': 'The Beauty Edit by Irum Khan — Newsletter',
-      '/newsletter/unsubscribe':
-        'Unsubscribe — The Beauty Edit by Irum Khan',
+      '/newsletter/unsubscribe': 'Unsubscribe — The Beauty Edit by Irum Khan',
       '/book': 'Book an Appointment — Irum Khan Salon & Academy',
-      '/contact': 'Contact Us — Irum Khan Salon & Academy',
+      '/contact': 'Contact Us — G-10 & F-6 Branches | Irum Khan Salon & Academy',
       '/privacy-policy': 'Privacy Policy — Irum Khan Salon & Academy',
       '/booking-terms':
         'Booking Terms & Cancellation Policy — Irum Khan Salon & Academy',
-      '/admin': 'Staff Portal — Irum Khan Salon & Academy',
+      '/admin': 'Management — Irum Khan Salon & Academy',
     };
     document.title =
-      titles[currentPath] || 'Irum Khan Salon & Academy — Luxury Beauty';
+      titles[currentPath] || 'Irum Khan Salon & Academy — Islamabad';
   }, [currentPath]);
 
   const renderPage = () => {
     if (currentPath === '/' || currentPath === '') return <HomePage />;
-    if (currentPath === '/about') return <AboutPage />;
+    if (currentPath === '/about' || currentPath === '/meet-irum-khan') {
+      return <AboutPage />;
+    }
     if (currentPath === '/services') return <ServicesPage />;
     if (currentPath.startsWith('/services/')) {
       const slug = currentPath.replace('/services/', '').split('/')[0];
       return <ServiceDetailPage slug={slug} />;
     }
+    if (currentPath === '/academy') return <AcademyPage />;
+    if (currentPath === '/products') return <ProductsPage />;
     if (currentPath === '/gifts') return <GiftVoucherPage />;
     if (currentPath === '/rewards') return <RewardsPage />;
     if (currentPath === '/gallery') return <GalleryPage />;
@@ -127,6 +136,7 @@ function AppRouter() {
       </main>
 
       <Footer />
+      <FloatingWhatsAppButton />
       <NewsletterPopup />
     </div>
   );

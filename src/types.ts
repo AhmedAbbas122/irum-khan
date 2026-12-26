@@ -2,6 +2,8 @@ import type { LoyaltyPublicData } from './types/loyalty';
 
 export * from './types/loyalty';
 
+export type BranchId = 'g10' | 'f6';
+
 export interface SalonSettings {
   id: number;
   salonName: string;
@@ -12,6 +14,10 @@ export interface SalonSettings {
   address: string;
   instagramHandle: string;
   instagramUrl: string;
+  irumPhotoUrl?: string;
+  irumVideoUrl?: string;
+  irumInstagramHandle?: string;
+  irumInstagramUrl?: string;
   showPrices: boolean;
   allowStaffSelection: boolean;
   cancellationHours: number;
@@ -83,6 +89,34 @@ export interface Testimonial {
   verified: boolean;
 }
 
+export interface ProductItem {
+  id: number;
+  docId?: string;
+  name: string;
+  brand: string;
+  description: string;
+  priceAmount: number | null;
+  priceDisplay: string | null;
+  inStock: boolean;
+  imageUrl: string;
+  active: boolean;
+  sortOrder: number;
+  createdAt?: string;
+}
+
+export interface AcademyEnquiry {
+  id: number;
+  docId?: string;
+  name: string;
+  phone: string;
+  email: string;
+  courseName: string;
+  preferredBranch: string;
+  message: string;
+  status: string;
+  createdAt: string;
+}
+
 export type BookingSelectionType =
   | 'single'
   | 'multiple'
@@ -96,6 +130,8 @@ export interface BookingServiceItem {
   durationMinutes: number;
   priceAmount: number;
   isDemoPrice: boolean;
+  isApprovedPrice?: boolean;
+  isFree?: boolean;
 }
 
 export interface BookingDetailsMetadata {
@@ -105,6 +141,7 @@ export interface BookingDetailsMetadata {
   services: BookingServiceItem[];
   estimatedTotal: number;
   hasDemoPricing: boolean;
+  hasUnapprovedPricing?: boolean;
 }
 
 export interface AdminBooking {
@@ -112,6 +149,8 @@ export interface AdminBooking {
   docId?: string;
   slotId?: string;
   bookingRef: string;
+  branchId?: BranchId;
+  branchName?: string;
   serviceId: number;
   serviceName: string;
   staffId: number | null;
@@ -196,6 +235,7 @@ export interface PublicBootstrapData {
   blockedDates: BlockedDate[];
   gallery: GalleryItem[];
   testimonials: Testimonial[];
+  products?: ProductItem[];
   loyalty?: LoyaltyPublicData;
 }
 

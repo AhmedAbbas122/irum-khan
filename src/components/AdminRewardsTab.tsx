@@ -8,7 +8,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Users,
   X,
@@ -456,10 +455,10 @@ export function AdminRewardsTab({
     try {
       await adminSaveLoyaltyConfig(configDraft);
       await Promise.all([loadLoyaltyData(), onRefreshPublic()]);
-      onNotify('IK Rewards programme rules and benefits saved.');
+      onNotify('Digital stamp card rules saved.');
     } catch (err) {
       onNotify(
-        err instanceof Error ? err.message : 'Failed to save rewards config.',
+        err instanceof Error ? err.message : 'Failed to save stamp card rules.',
       );
     }
   };
@@ -521,22 +520,22 @@ export function AdminRewardsTab({
           {[
             {
               id: 'redemptions' as RewardsSubTab,
-              label: 'Redemptions & Verify',
+              label: 'Reward Claims',
               icon: <ShieldCheck className="w-4 h-4" />,
             },
             {
               id: 'members' as RewardsSubTab,
-              label: 'Members & Points',
+              label: 'Members & Stamps',
               icon: <Users className="w-4 h-4" />,
             },
             {
               id: 'catalogue' as RewardsSubTab,
-              label: 'Rewards Catalogue',
+              label: 'Stamp Rewards',
               icon: <Gift className="w-4 h-4" />,
             },
             {
               id: 'config' as RewardsSubTab,
-              label: 'Rules & Benefits',
+              label: 'Stamp Card Rules',
               icon: <Settings className="w-4 h-4" />,
             },
           ].map((item) => (
@@ -1181,25 +1180,40 @@ export function AdminRewardsTab({
         </div>
       )}
 
-      {/* SUB-TAB 4: PROGRAMME RULES & BENEFITS */}
+      {/* SUB-TAB 4: DIGITAL STAMP CARD RULES */}
       {subTab === 'config' && (
         <form
           onSubmit={handleSaveConfig}
           className="bg-white border border-[#171513]/12 p-6 space-y-6"
         >
-          <div className="border-b border-[#171513]/10 pb-4">
-            <h2 className="font-serif-editorial text-2xl">
-              Points-to-Purchase Ratio, Bonuses &amp; Membership Benefits
-            </h2>
-            <p className="text-xs text-[#171513]/70">
-              Changes immediately update customer point estimates during booking and live member benefits on /rewards.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#171513]/10 pb-4">
+            <div>
+              <h2 className="font-serif-editorial text-2xl">
+                Digital Stamp Card Rules
+              </h2>
+              <p className="text-xs text-[#171513]/70">
+                Changes immediately update the Home, Booking, and Rewards pages.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-medium text-[#171513]">
+              <input
+                type="checkbox"
+                checked={configDraft.stampCardEnabled !== false}
+                onChange={(e) =>
+                  setConfigDraft({
+                    ...configDraft,
+                    stampCardEnabled: e.target.checked,
+                  })
+                }
+              />
+              <span>Stamp card active</span>
+            </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <label className="text-xs space-y-1 sm:col-span-2">
               <span className="uppercase tracking-wider text-[#A99586]">
-                Programme Title
+                Card Title
               </span>
               <input
                 type="text"
@@ -1215,189 +1229,100 @@ export function AdminRewardsTab({
             </label>
             <label className="text-xs space-y-1">
               <span className="uppercase tracking-wider text-[#A99586]">
-                Points Earned
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                value={configDraft.pointsPerUnit}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    pointsPerUnit: Number(e.target.value),
-                  })
-                }
-                className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
-              />
-            </label>
-            <label className="text-xs space-y-1">
-              <span className="uppercase tracking-wider text-[#A99586]">
-                Per Spend Amount (PKR)
+                Minimum Paid Visit (PKR) for 1 Stamp
               </span>
               <input
                 type="number"
                 min={100}
                 max={100000}
-                value={configDraft.spendUnitAmount}
-                onChange={(e) =>
+                value={configDraft.stampMinSpendPkr ?? 3000}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
                   setConfigDraft({
                     ...configDraft,
-                    spendUnitAmount: Number(e.target.value),
-                  })
-                }
+                    stampMinSpendPkr: val,
+                    spendUnitAmount: val,
+                  });
+                }}
                 className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
               />
             </label>
           </div>
 
-          <div className="p-4 bg-[#F5EFE8] border border-[#171513]/10 text-xs text-[#171513]/80 tabular-nums">
-            Live Ratio Preview: A PKR 10,000 service spend currently awards{' '}
-            <strong className="text-[#9B322C]">
-              {calculatePointsFromSpend(10000, configDraft).toLocaleString()} pts
-            </strong>
-            .
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <label className="text-xs space-y-1">
-              <span className="uppercase tracking-wider text-[#A99586]">
-                Welcome Bonus Pts
-              </span>
-              <input
-                type="number"
-                min={0}
-                value={configDraft.welcomeBonusPoints}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    welcomeBonusPoints: Number(e.target.value),
-                  })
-                }
-                className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
-              />
-            </label>
-            <label className="text-xs space-y-1">
-              <span className="uppercase tracking-wider text-[#A99586]">
-                Birthday Bonus Pts
-              </span>
-              <input
-                type="number"
-                min={0}
-                value={configDraft.birthdayBonusPoints}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    birthdayBonusPoints: Number(e.target.value),
-                  })
-                }
-                className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
-              />
-            </label>
-            <label className="text-xs space-y-1">
-              <span className="uppercase tracking-wider text-[#A99586]">
-                Referrer Bonus Pts
-              </span>
-              <input
-                type="number"
-                min={0}
-                value={configDraft.referralBonusPoints}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    referralBonusPoints: Number(e.target.value),
-                  })
-                }
-                className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
-              />
-            </label>
-            <label className="text-xs space-y-1">
-              <span className="uppercase tracking-wider text-[#A99586]">
-                Referee Bonus Pts
-              </span>
-              <input
-                type="number"
-                min={0}
-                value={configDraft.refereeBonusPoints}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    refereeBonusPoints: Number(e.target.value),
-                  })
-                }
-                className="w-full h-10 px-3 border border-[#171513]/20 text-sm tabular-nums"
-              />
-            </label>
-          </div>
-
-          {/* Promotional Campaign Settings */}
-          <div className="border border-[#171513]/12 p-5 space-y-4 bg-[#F5EFE8]/40">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#9B322C]" />
-                <h3 className="font-serif-editorial text-xl">
-                  Promotional Bonus Campaign
-                </h3>
-              </div>
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={configDraft.activeCampaignActive}
-                  onChange={(e) =>
-                    setConfigDraft({
-                      ...configDraft,
-                      activeCampaignActive: e.target.checked,
-                    })
-                  }
-                />
-                <span>Campaign Active</span>
-              </label>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <label className="text-xs space-y-1 sm:col-span-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="border border-[#171513]/12 p-4 space-y-3 bg-[#F5EFE8]/40">
+              <p className="font-serif-editorial text-xl text-[#171513]">
+                First Reward Milestone
+              </p>
+              <label className="block text-xs space-y-1">
                 <span className="uppercase tracking-wider text-[#A99586]">
-                  Campaign Headline
-                </span>
-                <input
-                  type="text"
-                  value={configDraft.activeCampaignTitle}
-                  onChange={(e) =>
-                    setConfigDraft({
-                      ...configDraft,
-                      activeCampaignTitle: e.target.value,
-                    })
-                  }
-                  className="w-full h-10 px-3 bg-white border border-[#171513]/20 text-sm"
-                />
-              </label>
-              <label className="text-xs space-y-1">
-                <span className="uppercase tracking-wider text-[#A99586]">
-                  Campaign Bonus Pts
+                  Stamps Needed
                 </span>
                 <input
                   type="number"
-                  min={0}
-                  value={configDraft.activeCampaignBonusPoints}
+                  min={1}
+                  max={50}
+                  value={configDraft.stampReward1Count ?? 5}
                   onChange={(e) =>
                     setConfigDraft({
                       ...configDraft,
-                      activeCampaignBonusPoints: Number(e.target.value),
+                      stampReward1Count: Number(e.target.value),
                     })
                   }
                   className="w-full h-10 px-3 bg-white border border-[#171513]/20 text-sm tabular-nums"
                 />
               </label>
-              <label className="text-xs space-y-1 sm:col-span-3">
+              <label className="block text-xs space-y-1">
                 <span className="uppercase tracking-wider text-[#A99586]">
-                  Campaign Description
+                  Reward Description
                 </span>
                 <input
                   type="text"
-                  value={configDraft.activeCampaignDescription}
+                  value={configDraft.stampReward1Label ?? 'Free hair wash and blow-dry'}
                   onChange={(e) =>
                     setConfigDraft({
                       ...configDraft,
-                      activeCampaignDescription: e.target.value,
+                      stampReward1Label: e.target.value,
+                    })
+                  }
+                  className="w-full h-10 px-3 bg-white border border-[#171513]/20 text-sm"
+                />
+              </label>
+            </div>
+
+            <div className="border border-[#171513]/12 p-4 space-y-3 bg-[#F5EFE8]/40">
+              <p className="font-serif-editorial text-xl text-[#171513]">
+                Second Reward Milestone
+              </p>
+              <label className="block text-xs space-y-1">
+                <span className="uppercase tracking-wider text-[#A99586]">
+                  Stamps Needed
+                </span>
+                <input
+                  type="number"
+                  min={2}
+                  max={100}
+                  value={configDraft.stampReward2Count ?? 10}
+                  onChange={(e) =>
+                    setConfigDraft({
+                      ...configDraft,
+                      stampReward2Count: Number(e.target.value),
+                    })
+                  }
+                  className="w-full h-10 px-3 bg-white border border-[#171513]/20 text-sm tabular-nums"
+                />
+              </label>
+              <label className="block text-xs space-y-1">
+                <span className="uppercase tracking-wider text-[#A99586]">
+                  Reward Description
+                </span>
+                <input
+                  type="text"
+                  value={configDraft.stampReward2Label ?? 'Free manicure or pedicure'}
+                  onChange={(e) =>
+                    setConfigDraft({
+                      ...configDraft,
+                      stampReward2Label: e.target.value,
                     })
                   }
                   className="w-full h-10 px-3 bg-white border border-[#171513]/20 text-sm"
@@ -1406,86 +1331,27 @@ export function AdminRewardsTab({
             </div>
           </div>
 
-          {/* Tier Thresholds & Benefits */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="border border-[#171513]/12 p-4 space-y-3">
-              <p className="font-serif-editorial text-xl">Silver Tier</p>
-              <p className="text-xs text-[#A99586]">Starts at 0 lifetime pts</p>
-              <textarea
-                rows={3}
-                value={configDraft.silverBenefits}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    silverBenefits: e.target.value,
-                  })
-                }
-                className="w-full p-2.5 border border-[#171513]/20 text-xs"
-              />
-            </div>
-            <div className="border border-[#171513]/12 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-serif-editorial text-xl">Gold Tier</p>
-                <input
-                  type="number"
-                  min={100}
-                  value={configDraft.tierGoldMin}
-                  onChange={(e) =>
-                    setConfigDraft({
-                      ...configDraft,
-                      tierGoldMin: Number(e.target.value),
-                    })
-                  }
-                  className="w-24 h-8 px-2 border border-[#171513]/20 text-xs tabular-nums"
-                />
-              </div>
-              <textarea
-                rows={3}
-                value={configDraft.goldBenefits}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    goldBenefits: e.target.value,
-                  })
-                }
-                className="w-full p-2.5 border border-[#171513]/20 text-xs"
-              />
-            </div>
-            <div className="border border-[#171513]/12 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-serif-editorial text-xl">Platinum Tier</p>
-                <input
-                  type="number"
-                  min={200}
-                  value={configDraft.tierPlatinumMin}
-                  onChange={(e) =>
-                    setConfigDraft({
-                      ...configDraft,
-                      tierPlatinumMin: Number(e.target.value),
-                    })
-                  }
-                  className="w-24 h-8 px-2 border border-[#171513]/20 text-xs tabular-nums"
-                />
-              </div>
-              <textarea
-                rows={3}
-                value={configDraft.platinumBenefits}
-                onChange={(e) =>
-                  setConfigDraft({
-                    ...configDraft,
-                    platinumBenefits: e.target.value,
-                  })
-                }
-                className="w-full p-2.5 border border-[#171513]/20 text-xs"
-              />
-            </div>
+          <div className="p-4 bg-[#F5EFE8] border border-[#171513]/10 text-xs text-[#171513]/85 space-y-1">
+            <p className="font-medium text-[#171513]">Visitor Preview:</p>
+            <p>
+              • 1 stamp for every paid visit of PKR{' '}
+              {(configDraft.stampMinSpendPkr ?? 3000).toLocaleString('en-PK')} or more.
+            </p>
+            <p>
+              • {configDraft.stampReward1Count ?? 5} stamps:{' '}
+              {configDraft.stampReward1Label || 'Free hair wash and blow-dry'}.
+            </p>
+            <p>
+              • {configDraft.stampReward2Count ?? 10} stamps:{' '}
+              {configDraft.stampReward2Label || 'Free manicure or pedicure'}.
+            </p>
           </div>
 
           <button
             type="submit"
             className="px-6 py-3 bg-[#9B322C] text-[#F5EFE8] text-xs tracking-[0.16em] uppercase hover:bg-[#171513]"
           >
-            Save Programme Configuration
+            Save Stamp Card Rules
           </button>
         </form>
       )}

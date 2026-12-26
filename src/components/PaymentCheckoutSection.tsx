@@ -108,9 +108,9 @@ export function PaymentCheckoutSection({
   outcomeError,
   salonAddress = '3C, Centre Power Market, Street 41, G-10/4, Islamabad',
   busy = false,
-  primaryOnlineLabel = 'Demo: Simulate Paid',
-  primaryPendingLabel = 'Demo: Keep Pending',
-  primaryCashLabel = 'Place Cash Order (Demo)',
+  primaryOnlineLabel = 'Save Request',
+  primaryPendingLabel = 'Hold Pending Confirmation',
+  primaryCashLabel = 'Pay at Salon',
 }: PaymentCheckoutSectionProps) {
   const onlineProviders: PaymentProviderMetadata[] =
     getOnlinePaymentProviders();
@@ -130,15 +130,15 @@ export function PaymentCheckoutSection({
 
   return (
     <div className="space-y-6" data-testid="payment-checkout-section">
-      {/* Explicit Frontend Demonstration Disclaimer */}
+      {/* Clear Payment Notice */}
       <div className="p-4 bg-[#E8D5C4]/65 border border-[#171513]/15 text-xs text-[#171513] leading-relaxed flex items-start gap-3">
         <Wallet className="w-4 h-4 text-[#9B322C] shrink-0 mt-0.5" />
         <div className="space-y-0.5">
           <p className="font-medium tracking-[0.08em] uppercase text-[11px] text-[#9B322C]">
-            Frontend Payment Demonstration · Architecture Preview
+            How Payment Works
           </p>
           <p className="text-[#171513]/80">
-            No real payment gateway is connected, no card or wallet credentials are collected, and no real transaction is verified or processed.
+            No card or wallet details are collected online. Submit your request below and complete payment at your chosen branch or confirm transfer details with our team on WhatsApp.
           </p>
         </div>
       </div>
@@ -200,10 +200,10 @@ export function PaymentCheckoutSection({
         >
           <CreditCard className="w-5 h-5 text-[#9B322C] relative z-10" />
           <p className="font-serif-editorial text-2xl text-[#171513] relative z-10">
-            Online Payment (Demo)
+            Preferred Transfer Method
           </p>
           <p className="text-xs text-[#171513]/75 leading-relaxed relative z-10">
-            Modular gateway flow supporting Safepay, JazzCash, Easypaisa, Raast, and Debit/Credit Cards.
+            Let us know if you prefer Safepay, JazzCash, Easypaisa, Raast, or card payment when confirming with our branch.
           </p>
         </button>
 
@@ -236,10 +236,10 @@ export function PaymentCheckoutSection({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#171513]/10 pb-4">
             <div>
               <p className="text-[11px] tracking-[0.16em] uppercase text-[#9B322C]">
-                Online Checkout Flow · Demonstration Stub
+                Transfer Preference
               </p>
               <h3 className="font-serif-editorial text-2xl text-[#171513]">
-                Choose a Pakistani Payment Provider
+                Choose a Payment Option
               </h3>
             </div>
             <PaymentStatusBadge status={onlineStatusPreview} />
@@ -285,14 +285,11 @@ export function PaymentCheckoutSection({
           <div className="bg-white border border-[#171513]/10 p-4 space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium text-[#171513]">
-                Selected Provider: {activeOnlineProvider.name} (Demonstration)
-              </span>
-              <span className="text-[10px] tracking-[0.14em] uppercase px-2 py-0.5 bg-[#F5EFE8] border border-[#171513]/12 text-[#171513]/75">
-                Server Proxy Ready
+                Preferred Option: {activeOnlineProvider.name}
               </span>
             </div>
             <p className="text-[#171513]/75 leading-relaxed">
-              {activeOnlineProvider.demoInstructions}
+              Our team will share payment details when confirming your appointment or voucher request on WhatsApp.
             </p>
           </div>
 
@@ -306,13 +303,13 @@ export function PaymentCheckoutSection({
             </div>
           )}
 
-          {/* Demonstration Status Trigger Buttons */}
+          {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               disabled={busy}
               data-testid="demo-pay-paid-btn"
-              onClick={() => onSimulateOnlineOutcome('paid')}
+              onClick={() => onSimulateOnlineOutcome('pending')}
               className="min-h-[46px] px-6 py-3 rounded-xl liquid-glass-crimson liquid-hover text-[#F5EFE8] text-xs tracking-[0.15em] uppercase font-medium disabled:opacity-45"
             >
               <span className="relative z-10">{primaryOnlineLabel}</span>
@@ -325,15 +322,6 @@ export function PaymentCheckoutSection({
               className="btn-luxury rounded-xl min-h-[46px] px-5 py-3 bg-white border border-[#171513]/25 text-[#171513] text-xs tracking-[0.14em] uppercase hover:border-[#171513] disabled:opacity-45"
             >
               {primaryPendingLabel}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              data-testid="demo-pay-failed-btn"
-              onClick={() => onSimulateOnlineOutcome('failed')}
-              className="btn-luxury rounded-xl min-h-[46px] px-5 py-3 bg-white border border-[#9B322C]/40 text-[#9B322C] text-xs tracking-[0.14em] uppercase hover:bg-[#9B322C]/8 disabled:opacity-45"
-            >
-              Demo: Simulate Failed
             </button>
           </div>
         </div>
@@ -405,7 +393,7 @@ export function PaymentOrderSummaryCard({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#171513]/10 pb-3">
         <div>
           <p className="text-[11px] tracking-[0.16em] uppercase text-[#9B322C]">
-            Demonstration Payment Record · Not a Real Transaction
+            Payment Summary · Payable at Salon or Confirmed Transfer
           </p>
           <p className="font-medium text-[#171513] mt-0.5 tabular-nums">
             Order Ref: {order.orderRef}
@@ -425,17 +413,17 @@ export function PaymentOrderSummaryCard({
         </div>
         <div>
           <p className="text-[10px] tracking-[0.15em] uppercase text-[#A99586]">
-            Checkout Flow
+            Payment Method
           </p>
           <p className="font-medium text-[#171513] mt-0.5">
             {order.flow === 'cash_at_salon'
-              ? 'Cash at Salon'
-              : 'Online Payment (Demo)'}
+              ? 'Pay at Salon'
+              : 'Preferred Transfer Method'}
           </p>
         </div>
         <div>
           <p className="text-[10px] tracking-[0.15em] uppercase text-[#A99586]">
-            Provider
+            Option
           </p>
           <p className="font-medium text-[#171513] mt-0.5">
             {adapter.meta.name}
@@ -446,7 +434,9 @@ export function PaymentOrderSummaryCard({
             Order Total
           </p>
           <p className="font-medium text-[#171513] tabular-nums mt-0.5">
-            {formatPkrAmount(order.breakdown.totalAmountPkr)}
+            {order.breakdown.totalAmountPkr > 0
+              ? formatPkrAmount(order.breakdown.totalAmountPkr)
+              : 'Price on consultation'}
           </p>
         </div>
       </div>
@@ -454,7 +444,7 @@ export function PaymentOrderSummaryCard({
       {order.statusHistory.length > 0 && (
         <div className="pt-3 border-t border-[#171513]/10 space-y-1.5 text-xs">
           <p className="text-[10px] tracking-[0.15em] uppercase text-[#A99586]">
-            Demonstration Status Timeline
+            Status Notes
           </p>
           <ul className="space-y-1 text-[#171513]/80">
             {order.statusHistory.map((evt, idx) => (
@@ -468,33 +458,6 @@ export function PaymentOrderSummaryCard({
           </ul>
         </div>
       )}
-
-      {(order.status === 'Paid' && onSimulateRefund) ||
-      (order.status === 'Pending' && onSimulatePaidFromPending) ? (
-        <div className="pt-3 border-t border-[#171513]/10 flex flex-wrap gap-3">
-          {order.status === 'Pending' && onSimulatePaidFromPending && (
-            <button
-              type="button"
-              data-testid="demo-complete-pending-btn"
-              onClick={onSimulatePaidFromPending}
-              className="btn-luxury px-4 py-2 bg-[#171513] text-[#F5EFE8] text-[11px] tracking-[0.14em] uppercase hover:bg-[#9B322C]"
-            >
-              Demo: Mark Pending Order as Paid
-            </button>
-          )}
-          {order.status === 'Paid' && onSimulateRefund && (
-            <button
-              type="button"
-              data-testid="demo-refund-btn"
-              onClick={onSimulateRefund}
-              className="btn-luxury inline-flex items-center gap-1.5 px-4 py-2 border border-[#171513]/25 bg-white text-[#171513] text-[11px] tracking-[0.14em] uppercase hover:border-[#9B322C] hover:text-[#9B322C]"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Demo: Simulate Refund</span>
-            </button>
-          )}
-        </div>
-      ) : null}
     </div>
   );
 }

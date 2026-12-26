@@ -36,10 +36,10 @@ export function ServicesPage() {
             Service Menu
           </p>
           <h1 className="font-serif-editorial text-4xl sm:text-6xl font-normal headline-balance">
-            Curated Beauty, Hair &amp; Spa Services
+            Hair, Makeup, Skin &amp; Nail Services
           </h1>
           <p className="text-base text-[#E8D5C4]/85 max-w-2xl">
-            Explore our bridal artistry, hair atelier, skin spa rituals, nails, and Pivot Point academy consultations. Select any service to inspect full treatment notes or reserve your time online.
+            Explore bridal and party makeup, haircuts and colour, facials, manicures, pedicures, and Pivot Point Academy consultations.
           </p>
         </motion.div>
       </section>

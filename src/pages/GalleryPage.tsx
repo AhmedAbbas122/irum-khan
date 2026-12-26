@@ -42,7 +42,7 @@ export function GalleryPage() {
               Visual Portfolio
             </h1>
             <p className="text-base text-[#E8D5C4]/85">
-              Explore our sanctuary spaces and beauty disciplines. Administrators can update this portfolio anytime with fresh photography from Instagram.
+              See photos from our salon and client work across hair, makeup, facials, and nails.
             </p>
           </div>
           <a
@@ -55,9 +55,7 @@ export function GalleryPage() {
             className="btn-luxury liquid-hover inline-flex items-center gap-2 px-5 py-3 rounded-xl liquid-glass-dark text-xs tracking-[0.16em] uppercase text-[#F5EFE8] self-start md:self-auto"
           >
             <Instagram className="w-4 h-4 relative z-10" />
-            <span className="relative z-10">
-              {settings?.instagramHandle || '@official.irumkhan'}
-            </span>
+            <span className="relative z-10">@irumkhansalon</span>
           </a>
         </motion.div>
       </section>

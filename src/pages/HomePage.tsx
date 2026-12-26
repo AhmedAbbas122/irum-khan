@@ -1,12 +1,26 @@
 import { useMemo, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
-import { ArrowRight, Award, Clock, Instagram, MapPin, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  Instagram,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Star,
+} from 'lucide-react';
 import { useSalon } from '../context/SalonContext';
 import { SafeImage } from '../components/SafeImage';
 import { ServiceCard } from '../components/ServiceCard';
 import { LightboxModal } from '../components/LightboxModal';
 import { NewsletterSignup } from '../components/NewsletterSignup';
 import { INITIAL_LOYALTY_CONFIG } from '../data/loyaltyData';
+import {
+  buildBranchWhatsAppUrl,
+  SALON_BRANCHES,
+  SALON_INSTAGRAM_HANDLE,
+  SALON_INSTAGRAM_URL,
+} from '../data/salonBranches';
 import {
   LUXURY_EASE,
   LiquidGlass,
@@ -18,23 +32,23 @@ import {
 const WHY_PILLARS = [
   {
     index: '01.',
-    title: 'Personalised Beauty Experiences',
-    body: 'Every hair, makeup, and skin appointment opens with an unhurried one-on-one consultation tailored to your features, comfort, and occasion.',
+    title: 'Personal Care for Every Client',
+    body: 'Every hair, makeup, and skin appointment begins with a short chat about your features, comfort, and the look you want.',
   },
   {
     index: '02.',
-    title: 'Attention to Detail',
-    body: 'From precision Pivot Point cutting geometry to balanced bridal draping and complexion preparation, every finishing touch is measured and deliberate.',
+    title: 'Trained to International Standards',
+    body: 'Led by Irum Khan with 20+ years of experience and training from France, the USA, Italy, and Germany, plus Pivot Point teaching methods.',
   },
   {
     index: '03.',
-    title: 'Dedicated Salon & Spa Suites',
-    body: 'Thoughtfully separated spaces for hairstyling, bridal dressing, and tranquil basement facial and skin rituals ensure privacy and calm.',
+    title: 'Two Convenient Branches',
+    body: 'Visit us in G-10/4 or F-6 Markaz (Super Market), Islamabad, with separate appointment slots and WhatsApp lines for each branch.',
   },
   {
     index: '04.',
-    title: 'Professional Care & Hygiene',
-    body: 'Strict tool sanitisation, curated salon formulations, and attentive hospitality define every visit from arrival to aftercare.',
+    title: 'Clean Tools & Careful Hygiene',
+    body: 'We keep our tools, stations, and treatment rooms clean and follow strict hygiene standards for every guest.',
   },
 ];
 
@@ -74,17 +88,20 @@ export function HomePage() {
 
   const testimonials = data?.testimonials || [];
   const loyaltyConfig = data?.loyalty?.config || INITIAL_LOYALTY_CONFIG;
-  const featuredRewards = useMemo(
-    () => (data?.loyalty?.rewards || []).filter((r) => r.active).slice(0, 3),
-    [data?.loyalty?.rewards],
-  );
+  const minSpend = loyaltyConfig.stampMinSpendPkr || 3000;
+  const reward1Count = loyaltyConfig.stampReward1Count || 5;
+  const reward1Label =
+    loyaltyConfig.stampReward1Label || 'Free hair wash and blow-dry';
+  const reward2Count = loyaltyConfig.stampReward2Count || 10;
+  const reward2Label =
+    loyaltyConfig.stampReward2Label || 'Free manicure or pedicure';
 
   return (
     <div>
-      {/* Section 1 — Hero with Smooth Parallax & Translucent Glass Studio Panel */}
+      {/* Section 1 — Hero */}
       <section
         ref={heroRef}
-        className="relative min-h-[88vh] lg:min-h-[94vh] flex items-end bg-[#0D0C0B] text-[#F5EFE8] overflow-hidden"
+        className="relative min-h-[86vh] lg:min-h-[92vh] flex items-end bg-[#0D0C0B] text-[#F5EFE8] overflow-hidden"
       >
         <motion.div
           style={{ y: heroBgY }}
@@ -95,11 +112,11 @@ export function HomePage() {
         >
           <SafeImage
             src="/src/assets/images/hero_salon_interior_1796500249744.jpg"
-            alt="Irum Khan Salon & Academy luxury interior in Islamabad"
+            alt="Irum Khan Salon & Academy interior in Islamabad"
             fallbackTitle="Irum Khan Salon & Academy"
             className="w-full h-full object-cover opacity-85"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0D0C0B]/92 via-[#0D0C0B]/58 to-[#0D0C0B]/20" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0D0C0B]/92 via-[#0D0C0B]/60 to-[#0D0C0B]/25" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0D0C0B]/85 via-transparent to-[#0D0C0B]/30" />
         </motion.div>
 
@@ -113,14 +130,15 @@ export function HomePage() {
             transition={{ duration: 0.7, ease: LUXURY_EASE }}
             className="max-w-2xl space-y-6"
           >
-            <p className="text-xs tracking-[0.24em] uppercase text-[#B99A78]">
-              Irum Khan Salon &amp; Academy · Islamabad
+            <p className="text-xs tracking-[0.22em] uppercase text-[#B99A78]">
+              Irum Khan Salon &amp; Academy ·{' '}
+              <span className="whitespace-nowrap">G-10 &amp; F-6 Islamabad</span>
             </p>
-            <h1 className="font-serif-editorial text-5xl sm:text-6xl lg:text-[4.75rem] leading-[1.03] font-normal tracking-tight text-[#F5EFE8] headline-balance">
-              Beauty, Refined.
+            <h1 className="font-serif-editorial text-4xl sm:text-6xl lg:text-[4.25rem] leading-[1.06] font-normal tracking-tight text-[#F5EFE8] headline-balance">
+              Hair and skin experts you can trust in Islamabad.
             </h1>
             <p className="text-base sm:text-lg leading-relaxed text-[#E8D5C4] max-w-xl">
-              Where artistry meets elegance. Experience beauty, confidence and personalised care at Irum Khan Salon.
+              Haircuts, hair colour, bridal and party makeup, facials, nails, and Pivot Point Academy courses at our G-10 and F-6 branches.
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-4">
               <button
@@ -135,12 +153,12 @@ export function HomePage() {
                 onClick={() => navigate('/services')}
                 className="btn-luxury liquid-hover min-h-[48px] px-6 py-3.5 rounded-xl liquid-glass-dark text-[#F5EFE8] text-xs tracking-[0.18em] uppercase font-medium whitespace-nowrap"
               >
-                <span className="relative z-10">Explore Our Services</span>
+                <span className="relative z-10">View Services</span>
               </button>
             </div>
           </motion.div>
 
-          {/* Translucent Liquid Glass Salon Hours Panel (Desktop) */}
+          {/* Two Branches Panel (Desktop) */}
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
@@ -150,46 +168,57 @@ export function HomePage() {
             <LiquidGlass variant="dark" className="rounded-2xl p-6 w-80 space-y-4">
               <div className="space-y-1">
                 <p className="text-[11px] tracking-[0.18em] uppercase text-[#B99A78]">
-                  Islamabad Sanctuary
+                  Two Islamabad Branches
                 </p>
                 <p className="font-serif-editorial text-xl text-[#F5EFE8]">
                   Salon &amp; Pivot Point Academy
                 </p>
               </div>
-              <div className="space-y-2.5 text-xs text-[#E8D5C4]/90 border-t border-white/15 pt-3.5 mt-3.5">
-                <div className="flex items-start gap-2.5">
-                  <Clock className="w-3.5 h-3.5 text-[#B99A78] mt-0.5 shrink-0" />
-                  <span className="tabular-nums">
-                    Mon – Sun · 11:00 AM – 7:00 PM
-                  </span>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#B99A78] mt-0.5 shrink-0" />
-                  <span className="leading-relaxed">
-                    G-10/4, Islamabad
-                  </span>
-                </div>
+              <div className="space-y-3 text-xs text-[#E8D5C4]/90 border-t border-white/15 pt-3.5">
+                {SALON_BRANCHES.map((branch) => (
+                  <div key={branch.id} className="space-y-1">
+                    <p className="font-medium text-[#F5EFE8] flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#B99A78] shrink-0" />
+                        {branch.shortName}
+                      </span>
+                      <span className="text-[#B99A78] tabular-nums inline-flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-[#B99A78] text-[#B99A78]" />
+                        {branch.googleRating} ({branch.googleReviewCount})
+                      </span>
+                    </p>
+                    <a
+                      href={buildBranchWhatsAppUrl(branch.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-[#E8D5C4]/80 hover:text-[#F5EFE8] tabular-nums"
+                    >
+                      <MessageCircle className="w-3 h-3 text-[#25D366]" />
+                      WhatsApp {branch.whatsappDisplay}
+                    </a>
+                  </div>
+                ))}
               </div>
             </LiquidGlass>
           </motion.div>
         </motion.div>
       </section>
 
-      {/* Section 2 — Brand Introduction */}
+      {/* Section 2 — Meet Irum Khan (Short Summary) */}
       <section className="relative overflow-hidden bg-[#F5EFE8] text-[#171513] py-20 sm:py-28">
         <LiveAmbientBackground variant="light" />
         <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           <Reveal className="lg:col-span-7 space-y-6">
             <p className="text-xs tracking-[0.22em] uppercase text-[#9B322C]">
-              Our Philosophy
+              Meet Irum Khan
             </p>
             <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance">
-              More Than Beauty. It&apos;s an Experience.
+              20+ Years of Experience in Hair, Skin &amp; Makeup
             </h2>
             <p className="text-base leading-relaxed text-[#171513]/80 max-w-2xl">
-              At Irum Khan Salon &amp; Academy, beauty is never rushed or formulaic. Every visit is shaped around quiet hospitality, technical precision, and bespoke artistry designed to celebrate your individuality—whether preparing for your wedding day, refreshing your signature hair colour, or stepping away for restorative skin care.
+              Irum Khan is a cosmetologist and head teacher with over 20 years of experience. She trained in France in makeup and skin massage, and in the USA, Italy, and Germany in hair. She has also trained Unilever staff.
             </p>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center gap-6">
               <a
                 href="/about"
                 onClick={(e) => {
@@ -198,7 +227,18 @@ export function HomePage() {
                 }}
                 className="group/link editorial-link-underline inline-flex items-center gap-2 text-xs tracking-[0.18em] uppercase font-medium text-[#171513] pb-1.5 hover:text-[#9B322C] transition-colors"
               >
-                <span>Discover Our Story</span>
+                <span>Meet Irum Khan</span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/link:translate-x-1" />
+              </a>
+              <a
+                href="/academy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('/academy');
+                }}
+                className="group/link editorial-link-underline inline-flex items-center gap-2 text-xs tracking-[0.18em] uppercase font-medium text-[#9B322C] pb-1.5 hover:text-[#171513] transition-colors"
+              >
+                <span>Explore Pivot Point Academy</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/link:translate-x-1" />
               </a>
             </div>
@@ -210,22 +250,118 @@ export function HomePage() {
               className="rounded-2xl p-8 sm:p-10 transition-transform duration-500 ease-out hover:-translate-y-1"
             >
               <div className="flex flex-col items-center text-center space-y-5">
-                <img
-                  src="/assets/aistudio/image_4967b36d.png"
-                  alt="Irum Khan Salon & Academy official crest"
-                  className="w-40 h-40 object-contain transition-transform duration-500 ease-out hover:scale-105"
-                />
+                {settings?.irumPhotoUrl ? (
+                  <SafeImage
+                    src={settings.irumPhotoUrl}
+                    alt="Irum Khan, founder and head teacher"
+                    className="w-44 h-44 object-cover rounded-2xl border border-[#171513]/10"
+                  />
+                ) : (
+                  <img
+                    src="/assets/aistudio/image_4967b36d.png"
+                    alt="Irum Khan Salon & Academy crest"
+                    className="w-40 h-40 object-contain transition-transform duration-500 ease-out hover:scale-105"
+                  />
+                )}
                 <div className="space-y-1.5">
                   <p className="font-serif-editorial text-2xl text-[#171513]">
-                    Salon, Spa &amp; Pivot Point Academy
+                    Salon &amp; Pivot Point Academy
                   </p>
                   <p className="text-xs tracking-[0.16em] uppercase text-[#9B322C]">
-                    G-10/4 · Islamabad
+                    G-10/4 &amp; F-6 Markaz · Islamabad
                   </p>
                 </div>
               </div>
             </LiquidGlass>
           </Reveal>
+        </div>
+      </section>
+
+      {/* Section 2B — Two Branches */}
+      <section className="bg-[#171513] text-[#F5EFE8] py-16 sm:py-24">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-10">
+          <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2.5 max-w-xl">
+              <p className="text-xs tracking-[0.22em] uppercase text-[#B99A78]">
+                Our Locations
+              </p>
+              <h2 className="font-serif-editorial text-3xl sm:text-5xl font-normal headline-balance">
+                Visit Our G-10 or F-6 Branch
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/contact')}
+              className="editorial-link-underline inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase text-[#B99A78] hover:text-[#F5EFE8] self-start md:self-auto"
+            >
+              <span>Maps &amp; Contact Details</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </Reveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {SALON_BRANCHES.map((branch) => (
+              <div
+                key={branch.id}
+                className="rounded-2xl bg-white/5 border border-white/12 p-6 sm:p-8 flex flex-col justify-between gap-6"
+              >
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-serif-editorial text-3xl text-[#F5EFE8]">
+                      {branch.shortName} Branch
+                    </h3>
+                    <a
+                      href={branch.googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-xs text-[#E8D5C4] hover:bg-white/15 tabular-nums"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-[#B99A78] text-[#B99A78]" />
+                      <span>
+                        {branch.googleRating} ({branch.googleReviewCount} Google reviews)
+                      </span>
+                    </a>
+                  </div>
+                  <p className="text-sm text-[#E8D5C4]/90 leading-relaxed flex items-start gap-2">
+                    <MapPin className="w-4 h-4 text-[#B99A78] shrink-0 mt-0.5" />
+                    <span>{branch.address}</span>
+                  </p>
+                  <p className="text-xs text-[#A99586]">
+                    Google rating checked {branch.googleRatingCheckedDate}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/10">
+                  <a
+                    href={buildBranchWhatsAppUrl(branch.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1D6F4C] text-white text-xs font-semibold tracking-[0.06em] hover:bg-[#15573B] transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>WhatsApp {branch.whatsappDisplay}</span>
+                  </a>
+                  {branch.phoneDisplay && branch.phoneTelHref && (
+                    <a
+                      href={branch.phoneTelHref}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-white/25 text-[#F5EFE8] text-xs font-medium hover:bg-white/10 transition-colors tabular-nums"
+                    >
+                      <Phone className="w-4 h-4 text-[#B99A78]" />
+                      <span>Call {branch.phoneDisplay}</span>
+                    </a>
+                  )}
+                  <a
+                    href={branch.googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 text-xs text-[#B99A78] hover:text-[#F5EFE8] underline underline-offset-4"
+                  >
+                    <span>Map</span>
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -235,10 +371,10 @@ export function HomePage() {
           <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
             <div className="space-y-3 max-w-xl">
               <p className="text-xs tracking-[0.22em] uppercase text-[#9B322C]">
-                Curated Offerings
+                Popular Services
               </p>
               <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance">
-                Signature Salon &amp; Academy Services
+                Hair, Makeup, Skin &amp; Nails
               </h2>
             </div>
             <button
@@ -246,7 +382,7 @@ export function HomePage() {
               onClick={() => navigate('/services')}
               className="group/btn editorial-link-underline inline-flex items-center gap-2 text-xs tracking-[0.18em] uppercase font-medium text-[#171513] pb-1.5 hover:text-[#9B322C] transition-colors self-start md:self-auto"
             >
-              <span>View Full Service Menu</span>
+              <span>See All Services</span>
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover/btn:translate-x-1" />
             </button>
           </Reveal>
@@ -264,36 +400,29 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Section 4 — Signature Experience (Editorial Split with Scroll Parallax) */}
+      {/* Section 4 — Salon Experience Split */}
       <section className="bg-[#171513] text-[#F5EFE8]">
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-6 relative min-h-[380px] lg:min-h-[600px] overflow-hidden">
+          <div className="lg:col-span-6 relative min-h-[360px] lg:min-h-[560px] overflow-hidden">
             <ParallaxFrame
               src="/src/assets/images/service_skin_spa_1796500251216.jpg"
-              alt="Private spa and facial suite at Irum Khan Salon"
-              fallbackTitle="Signature Sanctuary"
-              className="w-full h-full min-h-[380px] lg:min-h-[600px]"
+              alt="Facial and skin treatment room at Irum Khan Salon"
+              fallbackTitle="Skin & Facials"
+              className="w-full h-full min-h-[360px] lg:min-h-[560px]"
               offset={36}
             />
-            <div className="pointer-events-none absolute bottom-5 left-5 sm:bottom-7 sm:left-7 z-10">
-              <LiquidGlass variant="dark" className="rounded-xl px-4 py-2.5">
-                <p className="text-[11px] tracking-[0.16em] uppercase text-[#F5EFE8]">
-                  Private Spa Floor · Islamabad
-                </p>
-              </LiquidGlass>
-            </div>
           </div>
           <div className="relative overflow-hidden lg:col-span-6 px-6 sm:px-12 lg:px-16 py-16 sm:py-24 flex flex-col justify-center">
             <LiveAmbientBackground variant="dark" />
             <Reveal delay={0.08} className="relative z-10 space-y-6">
               <p className="text-xs tracking-[0.22em] uppercase text-[#B99A78]">
-                The Signature Experience
+                Relaxed, Careful Service
               </p>
               <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance text-[#F5EFE8]">
-                Calm Rituals, Unhurried Craftsmanship.
+                Calm Care, Clean Rooms &amp; Honest Advice.
               </h2>
               <p className="text-base leading-relaxed text-[#E8D5C4]/85">
-                Step into warm natural textures, private treatment suites, and focused artistry. From multi-hour bridal transformations to tranquil Aquapure and Dermapen facials on our dedicated spa floor, your time with us is intentionally serene.
+                Whether you are coming in for a haircut and blow-dry, a bridal trial, hair colour, or an Aquapure or Dermapen facial, our team listens first and works carefully so you leave feeling confident.
               </p>
               <div className="pt-2">
                 <button
@@ -302,7 +431,7 @@ export function HomePage() {
                   data-tone="light"
                   className="btn-luxury liquid-hover min-h-[48px] px-7 py-3.5 rounded-xl bg-[#E8D5C4] text-[#171513] text-xs tracking-[0.18em] uppercase font-medium hover:bg-[#F5EFE8] hover:shadow-lg"
                 >
-                  <span className="relative z-10">Reserve Your Visit</span>
+                  <span className="relative z-10">Book Your Visit</span>
                 </button>
               </div>
             </Reveal>
@@ -316,10 +445,10 @@ export function HomePage() {
           <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
             <div className="space-y-3 max-w-xl">
               <p className="text-xs tracking-[0.22em] uppercase text-[#9B322C]">
-                Editorial Portfolio
+                Gallery
               </p>
               <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance">
-                Inside the Salon &amp; Atelier
+                Inside the Salon &amp; Our Work
               </h2>
             </div>
 
@@ -337,7 +466,7 @@ export function HomePage() {
                     onClick={() => setGalleryCategory(cat)}
                     onMouseEnter={() => setHoveredGalleryCat(cat)}
                     data-tone={isActive ? 'dark' : 'light'}
-                    className={`relative liquid-hover px-4 py-2 rounded-xl text-xs tracking-[0.14em] uppercase transition-all duration-200 border active:scale-[0.97] ${
+                    className={`relative liquid-hover min-h-[40px] px-4 py-2 rounded-xl text-xs tracking-[0.14em] uppercase transition-all duration-200 border active:scale-[0.97] ${
                       isActive
                         ? 'text-[#F5EFE8] border-[#171513]'
                         : 'bg-transparent text-[#171513]/75 border-[#171513]/15 hover:border-[#171513]/40 hover:text-[#171513]'
@@ -404,7 +533,7 @@ export function HomePage() {
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D0C0B]/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   <span className="pointer-events-none absolute bottom-3 right-3 liquid-glass-dark rounded-xl px-3.5 py-1.5 text-[10px] tracking-[0.16em] uppercase text-[#F5EFE8] opacity-0 scale-90 translate-y-2 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 transition-all duration-300 ease-[cubic-bezier(0.22,1.35,0.36,1)]">
-                    Inspect Photo
+                    View Photo
                   </span>
                 </div>
                 <div className="p-5 flex items-baseline justify-between gap-4">
@@ -425,20 +554,17 @@ export function HomePage() {
           </div>
 
           <Reveal className="mt-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-6 border-t border-[#171513]/10">
-            <p className="text-xs text-[#171513]/65">
-              Client work and transformations are curated via Instagram and updated directly through the Salon Admin Portal.
+            <p className="text-xs text-[#171513]/70">
+              See more of our daily hair, skin, and bridal work on Instagram.
             </p>
             <a
-              href={
-                settings?.instagramUrl ||
-                'https://www.instagram.com/irumkhansalon/'
-              }
+              href={settings?.instagramUrl || SALON_INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="editorial-link-underline inline-flex items-center gap-2 text-xs tracking-[0.16em] uppercase font-medium text-[#9B322C] hover:text-[#171513] transition-colors shrink-0"
             >
               <Instagram className="w-4 h-4" />
-              <span>Follow {settings?.instagramHandle || '@official.irumkhan'}</span>
+              <span>Follow {SALON_INSTAGRAM_HANDLE}</span>
             </a>
           </Reveal>
         </div>
@@ -450,10 +576,10 @@ export function HomePage() {
         <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8">
           <Reveal className="max-w-xl mb-14 space-y-3">
             <p className="text-xs tracking-[0.22em] uppercase text-[#9B322C]">
-              The Standard
+              Why Clients Choose Us
             </p>
             <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance">
-              Crafted Around Trust &amp; Precision
+              Experience You Can Rely On
             </h2>
           </Reveal>
 
@@ -479,24 +605,60 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Section 7 — Verified Testimonials */}
+      {/* Section 7 — Google Ratings & Verified Client Reviews */}
       <section className="relative overflow-hidden bg-[#F5EFE8] text-[#171513] py-20 sm:py-24">
         <LiveAmbientBackground variant="light" />
-        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8">
-          <Reveal className="max-w-xl mb-12 space-y-3">
+        <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 space-y-10">
+          <Reveal className="max-w-2xl space-y-3">
             <p className="text-xs tracking-[0.22em] uppercase text-[#9B322C]">
-              Client Reflections
+              Client Reviews
             </p>
             <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance">
-              Words From Our Guests
+              Rated by Clients Across Islamabad
             </h2>
           </Reveal>
 
-          {testimonials.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {SALON_BRANCHES.map((branch) => (
+              <a
+                key={branch.id}
+                href={branch.googleMapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-3xl bg-white border border-[#171513]/10 p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 hover:border-[#9B322C]/40 transition-colors"
+              >
+                <div className="space-y-1.5">
+                  <p className="text-xs tracking-[0.16em] uppercase text-[#9B322C]">
+                    Google Reviews · {branch.shortName}
+                  </p>
+                  <p className="font-serif-editorial text-3xl text-[#171513] tabular-nums">
+                    {branch.googleRating} / 5 Stars
+                  </p>
+                  <p className="text-sm text-[#171513]/70">
+                    Based on {branch.googleReviewCount} Google reviews (checked {branch.googleRatingCheckedDate})
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0" aria-label={`${branch.googleRating} out of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className={`w-5 h-5 ${
+                        star <= Math.round(branch.googleRating)
+                          ? 'fill-[#B99A78] text-[#B99A78]'
+                          : 'text-[#171513]/20'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </a>
+            ))}
+          </div>
+
+          {testimonials.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-4">
               {testimonials.map((t, idx) => (
                 <Reveal key={t.id} delay={idx * 0.08}>
-                  <blockquote className="rounded-3xl bg-white border border-[#171513]/10 p-8 flex flex-col justify-between h-full space-y-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_-18px_rgba(13,12,11,0.16)]">
+                  <blockquote className="rounded-3xl bg-white border border-[#171513]/10 p-8 flex flex-col justify-between h-full space-y-6">
                     <p className="font-serif-editorial text-xl leading-relaxed text-[#171513]">
                       &ldquo;{t.quote}&rdquo;
                     </p>
@@ -512,127 +674,96 @@ export function HomePage() {
                 </Reveal>
               ))}
             </div>
-          ) : (
-            <Reveal className="liquid-glass-light rounded-2xl p-8 sm:p-12 max-w-3xl space-y-4">
-              <p className="text-xs tracking-[0.18em] uppercase text-[#A99586]">
-                Verified Reviews Placeholder
-              </p>
-              <h3 className="font-serif-editorial text-2xl sm:text-3xl text-[#171513]">
-                Authentic Client Testimonials Coming Soon
-              </h3>
-              <p className="text-sm leading-relaxed text-[#171513]/75">
-                Irum Khan Salon &amp; Academy only publishes genuine, verified feedback submitted by real salon and bridal guests. Salon administrators can add approved client reviews directly from the Staff Portal.
-              </p>
-            </Reveal>
           )}
         </div>
       </section>
 
-      {/* Section 7B — Irum Khan Rewards Loyalty Showcase */}
+      {/* Section 7B — Digital Stamp Card Showcase */}
       <section className="relative overflow-hidden bg-[#E8D5C4] text-[#171513] py-20 sm:py-24 border-t border-[#171513]/10">
         <LiveAmbientBackground variant="champagne" />
         <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <Reveal className="lg:col-span-6 space-y-6">
             <p className="text-xs tracking-[0.22em] uppercase text-[#9B322C]">
-              Customer Loyalty Programme
+              Digital Stamp Card
             </p>
             <h2 className="font-serif-editorial text-4xl sm:text-5xl leading-[1.08] font-normal headline-balance">
-              {loyaltyConfig.programmeName}
+              Simple Rewards Every Time You Visit
             </h2>
             <p className="text-base leading-relaxed text-[#171513]/80 max-w-xl">
-              Every salon appointment, bridal transformation, and skin ritual earns points toward complimentary hair treatments, manicures, Aquapure facials, and member-only suite experiences.
+              Collect 1 stamp for every paid visit of PKR {minSpend.toLocaleString('en-PK')} or more at either our G-10 or F-6 branch.
             </p>
-            <div className="grid grid-cols-3 gap-4 pt-2 border-t border-[#171513]/15">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#171513]/15">
               <div>
-                <p className="font-serif-editorial text-2xl sm:text-3xl text-[#9B322C] tabular-nums">
-                  {loyaltyConfig.pointsPerUnit} pts
+                <p className="font-serif-editorial text-3xl text-[#9B322C] tabular-nums">
+                  {reward1Count} Stamps
                 </p>
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[#171513]/70 mt-0.5 tabular-nums">
-                  Per PKR {loyaltyConfig.spendUnitAmount.toLocaleString('en-PK')}
-                </p>
+                <p className="text-sm text-[#171513]/80 mt-0.5">{reward1Label}</p>
               </div>
               <div>
-                <p className="font-serif-editorial text-2xl sm:text-3xl text-[#171513] tabular-nums">
-                  +{loyaltyConfig.welcomeBonusPoints}
+                <p className="font-serif-editorial text-3xl text-[#171513] tabular-nums">
+                  {reward2Count} Stamps
                 </p>
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[#171513]/70 mt-0.5">
-                  Welcome Gift
-                </p>
-              </div>
-              <div>
-                <p className="font-serif-editorial text-2xl sm:text-3xl text-[#171513] tabular-nums">
-                  +{loyaltyConfig.birthdayBonusPoints}
-                </p>
-                <p className="text-[11px] uppercase tracking-[0.12em] text-[#171513]/70 mt-0.5">
-                  Birthday Bonus
-                </p>
+                <p className="text-sm text-[#171513]/80 mt-0.5">{reward2Label}</p>
               </div>
             </div>
-            <div className="pt-2 flex flex-wrap items-center gap-3.5">
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={() => navigate('/rewards')}
                 className="btn-luxury liquid-hover min-h-[48px] px-7 py-3.5 rounded-xl liquid-glass-crimson text-[#F5EFE8] text-xs tracking-[0.18em] uppercase font-medium whitespace-nowrap inline-flex items-center gap-2"
               >
                 <Award className="w-4 h-4 relative z-10" />
-                <span className="relative z-10">Open IK Rewards</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/rewards')}
-                className="btn-luxury liquid-hover min-h-[48px] px-6 py-3.5 rounded-xl border border-[#171513]/25 bg-[#F5EFE8]/75 text-[#171513] text-xs tracking-[0.16em] uppercase font-medium whitespace-nowrap"
-              >
-                <span className="relative z-10">Check Points Balance</span>
+                <span className="relative z-10">View Stamp Card</span>
               </button>
             </div>
           </Reveal>
 
-          <Reveal delay={0.1} className="lg:col-span-6 space-y-4">
-            <div className="rounded-3xl bg-[#171513] text-[#F5EFE8] p-6 sm:p-8 shadow-[0_24px_56px_-26px_rgba(13,12,11,0.45)] space-y-5">
-              <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
-                <div>
-                  <p className="text-[11px] tracking-[0.2em] uppercase text-[#B99A78]">
-                    Member Catalogue Highlights
-                  </p>
-                  <p className="font-serif-editorial text-2xl text-[#F5EFE8] mt-0.5">
-                    Complimentary Salon Rewards
-                  </p>
-                </div>
-                <Sparkles className="w-5 h-5 text-[#B99A78] shrink-0" />
+          <Reveal delay={0.1} className="lg:col-span-6">
+            <div className="rounded-3xl bg-[#171513] text-[#F5EFE8] p-6 sm:p-8 shadow-[0_24px_56px_-26px_rgba(13,12,11,0.45)] space-y-6">
+              <div className="border-b border-white/10 pb-4">
+                <p className="text-[11px] tracking-[0.2em] uppercase text-[#B99A78]">
+                  Irum Khan Salon &amp; Academy
+                </p>
+                <p className="font-serif-editorial text-2xl sm:text-3xl text-[#F5EFE8] mt-1">
+                  Your {reward2Count}-Stamp Card
+                </p>
               </div>
 
-              <div className="space-y-3">
-                {featuredRewards.map((reward) => (
-                  <button
-                    key={reward.docId}
-                    type="button"
-                    onClick={() => navigate('/rewards')}
-                    className="w-full text-left rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 p-4 flex items-center justify-between gap-4 transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[11px] tracking-[0.14em] uppercase text-[#B99A78]">
-                        {reward.category}
-                      </p>
-                      <p className="font-serif-editorial text-lg text-[#F5EFE8] truncate">
-                        {reward.title}
-                      </p>
+              <div className="grid grid-cols-5 gap-3">
+                {Array.from({ length: reward2Count }, (_, i) => {
+                  const num = i + 1;
+                  const isMilestone = num === reward1Count || num === reward2Count;
+                  return (
+                    <div
+                      key={num}
+                      className={`aspect-square rounded-2xl border flex flex-col items-center justify-center text-center p-1 ${
+                        isMilestone
+                          ? 'border-[#B99A78] bg-[#B99A78]/20 text-[#F5EFE8]'
+                          : 'border-white/15 bg-white/5 text-[#A99586]'
+                      }`}
+                    >
+                      <span className="font-serif-editorial text-lg sm:text-xl tabular-nums">
+                        {num}
+                      </span>
+                      {isMilestone && (
+                        <span className="text-[9px] uppercase tracking-[0.08em] text-[#B99A78]">
+                          Gift
+                        </span>
+                      )}
                     </div>
-                    <span className="shrink-0 text-xs tracking-[0.14em] uppercase text-[#E8D5C4] tabular-nums font-medium">
-                      {reward.pointsRequired.toLocaleString()} pts
-                    </span>
-                  </button>
-                ))}
+                  );
+                })}
               </div>
 
               <p className="text-xs text-[#A99586] leading-relaxed">
-                Look up your balance anytime using your mobile number or unique IKR Membership ID and generate a verified redemption reference in seconds.
+                Ask reception at G-10 or F-6 to stamp your card after every paid visit of PKR {minSpend.toLocaleString('en-PK')} or more.
               </p>
             </div>
           </Reveal>
         </div>
       </section>
 
-      {/* Section 7C — Complimentary Salon Newsletter */}
+      {/* Section 7C — Newsletter */}
       <NewsletterSignup variant="section" source="home" />
 
       {/* Section 8 — Closing Booking CTA */}
@@ -640,13 +771,13 @@ export function HomePage() {
         <LiveAmbientBackground variant="dark" />
         <Reveal className="relative z-10 max-w-4xl mx-auto px-5 sm:px-8 text-center space-y-6">
           <p className="text-xs tracking-[0.24em] uppercase text-[#B99A78]">
-            Reservations
+            Book Online or on WhatsApp
           </p>
           <h2 className="font-serif-editorial text-4xl sm:text-6xl leading-[1.06] font-normal headline-balance">
-            Your Beauty Experience Starts Here.
+            Ready for Your Next Visit?
           </h2>
           <p className="text-base sm:text-lg text-[#E8D5C4]/85 max-w-xl mx-auto">
-            Reserve your appointment and let us take care of the details.
+            Pick your G-10 or F-6 branch, choose your service, and book your time in minutes.
           </p>
           <div className="pt-4">
             <button

@@ -140,6 +140,29 @@ function mapConfigDoc(data: Record<string, unknown>): LoyaltyConfig {
   return {
     id: Number(data.id) || 1,
     programmeName: String(data.programmeName || INITIAL_LOYALTY_CONFIG.programmeName),
+    stampCardEnabled: data.stampCardEnabled !== false,
+    stampMinSpendPkr: Math.max(
+      100,
+      Number(data.stampMinSpendPkr ?? INITIAL_LOYALTY_CONFIG.stampMinSpendPkr ?? 3000),
+    ),
+    stampReward1Count: Math.max(
+      1,
+      Number(data.stampReward1Count ?? INITIAL_LOYALTY_CONFIG.stampReward1Count ?? 5),
+    ),
+    stampReward1Label: String(
+      data.stampReward1Label ??
+        INITIAL_LOYALTY_CONFIG.stampReward1Label ??
+        'Free hair wash and blow-dry',
+    ),
+    stampReward2Count: Math.max(
+      2,
+      Number(data.stampReward2Count ?? INITIAL_LOYALTY_CONFIG.stampReward2Count ?? 10),
+    ),
+    stampReward2Label: String(
+      data.stampReward2Label ??
+        INITIAL_LOYALTY_CONFIG.stampReward2Label ??
+        'Free manicure or pedicure',
+    ),
     pointsPerUnit: Number(data.pointsPerUnit ?? INITIAL_LOYALTY_CONFIG.pointsPerUnit),
     spendUnitAmount: Number(data.spendUnitAmount ?? INITIAL_LOYALTY_CONFIG.spendUnitAmount),
     welcomeBonusPoints: Number(data.welcomeBonusPoints ?? INITIAL_LOYALTY_CONFIG.welcomeBonusPoints),
@@ -155,8 +178,8 @@ function mapConfigDoc(data: Record<string, unknown>): LoyaltyConfig {
       data.activeCampaignBonusPoints ?? INITIAL_LOYALTY_CONFIG.activeCampaignBonusPoints,
     ),
     tierSilverMin: Number(data.tierSilverMin ?? 0),
-    tierGoldMin: Number(data.tierGoldMin ?? 1500),
-    tierPlatinumMin: Number(data.tierPlatinumMin ?? 4000),
+    tierGoldMin: Number(data.tierGoldMin ?? 5),
+    tierPlatinumMin: Number(data.tierPlatinumMin ?? 10),
     silverBenefits: String(data.silverBenefits ?? INITIAL_LOYALTY_CONFIG.silverBenefits),
     goldBenefits: String(data.goldBenefits ?? INITIAL_LOYALTY_CONFIG.goldBenefits),
     platinumBenefits: String(data.platinumBenefits ?? INITIAL_LOYALTY_CONFIG.platinumBenefits),
@@ -593,7 +616,7 @@ export async function submitRewardRedemption(params: {
   }
   if (!params.reward.fromFirestore) {
     throw new Error(
-      'This reward catalogue is awaiting initial activation by the salon administrator in Staff Portal, or visit salon reception with your IK Rewards ID to redeem.',
+      'Please visit salon reception or contact us on WhatsApp to redeem your stamp reward.',
     );
   }
   if (params.member.pointsBalance < params.reward.pointsRequired) {
@@ -739,40 +762,49 @@ export async function fetchAdminLoyaltyOverview(): Promise<{
 }
 
 export async function adminSaveLoyaltyConfig(config: LoyaltyConfig): Promise<void> {
+  const minSpend = Math.trunc(
+    Math.min(100000, Math.max(100, Number(config.stampMinSpendPkr) || 3000)),
+  );
+  const reward1Count = Math.trunc(
+    Math.min(50, Math.max(1, Number(config.stampReward1Count) || 5)),
+  );
+  const reward2Count = Math.trunc(
+    Math.min(100, Math.max(reward1Count + 1, Number(config.stampReward2Count) || 10)),
+  );
+  const reward1Label =
+    cleanStr(config.stampReward1Label, 140) || 'Free hair wash and blow-dry';
+  const reward2Label =
+    cleanStr(config.stampReward2Label, 140) || 'Free manicure or pedicure';
+
   try {
     await setDoc(doc(db, 'loyaltyConfig', 'main'), {
       id: 1,
-      programmeName: cleanStr(config.programmeName, 120) || 'Irum Khan Rewards',
-      pointsPerUnit: Math.trunc(Math.min(1000, Math.max(1, Number(config.pointsPerUnit) || 10))),
-      spendUnitAmount: Math.trunc(
-        Math.min(100000, Math.max(100, Number(config.spendUnitAmount) || 1000)),
-      ),
-      welcomeBonusPoints: Math.trunc(
-        Math.min(5000, Math.max(0, Number(config.welcomeBonusPoints) || 0)),
-      ),
-      birthdayBonusPoints: Math.trunc(
-        Math.min(5000, Math.max(0, Number(config.birthdayBonusPoints) || 0)),
-      ),
-      referralBonusPoints: Math.trunc(
-        Math.min(5000, Math.max(0, Number(config.referralBonusPoints) || 0)),
-      ),
-      refereeBonusPoints: Math.trunc(
-        Math.min(5000, Math.max(0, Number(config.refereeBonusPoints) || 0)),
-      ),
+      programmeName:
+        cleanStr(config.programmeName, 120) || 'Irum Khan Digital Stamp Card',
+      stampCardEnabled: config.stampCardEnabled !== false,
+      stampMinSpendPkr: minSpend,
+      stampReward1Count: reward1Count,
+      stampReward1Label: reward1Label,
+      stampReward2Count: reward2Count,
+      stampReward2Label: reward2Label,
+      pointsPerUnit: 1,
+      spendUnitAmount: minSpend,
+      welcomeBonusPoints: 0,
+      birthdayBonusPoints: 0,
+      referralBonusPoints: 0,
+      refereeBonusPoints: 0,
       activeCampaignActive: Boolean(config.activeCampaignActive),
       activeCampaignTitle: cleanStr(config.activeCampaignTitle, 120),
       activeCampaignDescription: cleanStr(config.activeCampaignDescription, 400),
       activeCampaignBonusPoints: Math.trunc(
         Math.min(5000, Math.max(0, Number(config.activeCampaignBonusPoints) || 0)),
       ),
-      tierSilverMin: Math.trunc(Math.max(0, Number(config.tierSilverMin) || 0)),
-      tierGoldMin: Math.trunc(Math.max(100, Number(config.tierGoldMin) || 1500)),
-      tierPlatinumMin: Math.trunc(
-        Math.max(200, Number(config.tierPlatinumMin) || 4000),
-      ),
-      silverBenefits: cleanStr(config.silverBenefits, 300),
-      goldBenefits: cleanStr(config.goldBenefits, 300),
-      platinumBenefits: cleanStr(config.platinumBenefits, 300),
+      tierSilverMin: 0,
+      tierGoldMin: reward1Count,
+      tierPlatinumMin: reward2Count,
+      silverBenefits: `1 stamp for every paid visit of PKR ${minSpend.toLocaleString('en-PK')} or more`,
+      goldBenefits: `${reward1Count} stamps: ${reward1Label}`,
+      platinumBenefits: `${reward2Count} stamps: ${reward2Label}`,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {

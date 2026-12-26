@@ -1,12 +1,10 @@
 import type { SalonService } from '../types';
 import type { GiftCategoryType, GiftOccasion, GiftPackage } from '../types/gifts';
 import {
-  DEMO_SERVICE_PRICES_BY_SLUG,
+  resolveApprovedServicePrice,
   resolveIndicativeServicePrice,
 } from '../lib/booking-pricing';
 import { generateOrderReference } from '../lib/payments/order';
-
-export { DEMO_SERVICE_PRICES_BY_SLUG };
 
 export const GIFT_OCCASIONS: GiftOccasion[] = [
   'Birthday',
@@ -26,73 +24,89 @@ export const FIXED_VOUCHER_AMOUNTS: number[] = [
   50000,
 ];
 
-export function resolveGiftServicePrice(service: SalonService): {
+export function resolveGiftServicePrice(
+  service: SalonService,
+  showPrices = false,
+): {
   amount: number;
   isDemoPrice: boolean;
+  isApproved: boolean;
+  isFree: boolean;
+  display: string;
+  displayLabel: string;
 } {
-  return resolveIndicativeServicePrice(service);
+  const approved = resolveApprovedServicePrice(service, showPrices);
+  const compat = resolveIndicativeServicePrice(service, showPrices);
+  return {
+    amount: compat.amount,
+    isDemoPrice: false,
+    isApproved: approved.isApproved,
+    isFree: approved.isFree,
+    display: approved.label,
+    displayLabel: approved.label,
+  };
 }
 
 export const PROPOSED_GIFT_PACKAGES: GiftPackage[] = [
   {
-    id: 'pkg-sanctuary-ritual',
-    name: 'The Signature Sanctuary Ritual',
-    subtitle: 'Proposed Package · Skin, Hair & Hands',
+    id: 'pkg-refresh-day',
+    name: 'Full Salon Refresh',
+    subtitle: 'Skin, Hair & Nails',
     description:
-      'An unhurried half-day escape combining gentle Aquapure facial renewal, an architectural blowout, and classic nail care.',
+      'A relaxing half-day visit combining a hydrating facial, a haircut and blow-dry, and a classic manicure and pedicure.',
     includedServices: [
-      'Aquapure Hydrating Facial Ritual',
-      'Precision Haircut & Signature Blowout',
-      'Classic Manicure & Pedicure Finish',
+      'Aquapure Hydrating Facial',
+      'Haircut & Blow-Dry',
+      'Classic Manicure & Pedicure',
     ],
-    priceAmount: 24500,
+    priceAmount: 0,
     imageUrl: '/src/assets/images/service_skin_spa_1796500251216.jpg',
-    isProposedDemo: true,
+    isProposedDemo: false,
   },
   {
-    id: 'pkg-evening-glamour',
-    name: 'Evening Glamour & Couture Hair',
-    subtitle: 'Proposed Package · Occasion Ready',
+    id: 'pkg-evening-ready',
+    name: 'Evening Makeup & Hair',
+    subtitle: 'Party & Occasion',
     description:
-      'Tailored for engagements, formal dinners, and milestone evenings—pairing luminous complexion artistry with sculpted hairstyling.',
+      'Ideal for engagements, dinners, and family events—pairing long-wear makeup with styled hair and brow grooming.',
     includedServices: [
-      'Formal & Party Makeup Artistry',
-      'Signature Blowout & Occasion Styling',
-      'Brow Grooming & Lash Finish',
+      'Party & Event Makeup',
+      'Blow-Dry & Event Hairstyling',
+      'Brow Grooming & Lashes',
     ],
-    priceAmount: 22000,
+    priceAmount: 0,
     imageUrl: '/src/assets/images/service_makeup_atelier_1796500250051.jpg',
-    isProposedDemo: true,
+    isProposedDemo: false,
   },
   {
-    id: 'pkg-hair-atelier-revival',
-    name: 'Dimensional Gloss & Hair Revival',
-    subtitle: 'Proposed Package · Hair Atelier',
+    id: 'pkg-hair-care',
+    name: 'Hair Repair & Blow-Dry',
+    subtitle: 'Hair Care',
     description:
-      'Designed to restore silkiness, shine, and balanced movement through deep molecular bonding and bespoke styling.',
+      'Helps restore shine, softness, and healthy movement with deep conditioning, a tidy trim, and a smooth blow-dry.',
     includedServices: [
-      'Hair Bonding & Conditioning Therapy',
-      'Precision Trim & Shape Refinement',
-      'Signature Silk Blowout',
+      'Deep Conditioning & Repair Treatment',
+      'Trim & Shaping',
+      'Smooth Blow-Dry',
     ],
-    priceAmount: 18500,
+    priceAmount: 0,
     imageUrl: '/src/assets/images/service_hair_atelier_1796500249883.jpg',
-    isProposedDemo: true,
+    isProposedDemo: false,
   },
   {
-    id: 'pkg-bridal-pre-celebration',
-    name: 'The Bridal Pre-Celebration Suite',
-    subtitle: 'Proposed Package · Pre-Bridal Care',
+    id: 'pkg-pre-bridal',
+    name: 'Pre-Bridal Care Gift',
+    subtitle: 'Pre-Wedding Prep',
     description:
-      'A curated preparation gift for the bride-to-be ahead of wedding festivities, uniting skin radiance and celebratory hair prep.',
+      'A thoughtful gift before wedding celebrations, combining gentle facial care, hair nourishment, and a classic manicure.',
     includedServices: [
-      'Pre-Bridal Skin & Glow Facial',
-      'Hair Nourishment & Gloss Treatment',
-      'Luxury Manicure & Hand Care',
+      'Glow Facial',
+      'Hair Conditioning Treatment',
+      'Manicure & Hand Care',
     ],
-    priceAmount: 32000,
+    priceAmount: 0,
     imageUrl: '/src/assets/images/service_bridal_artistry_1796500249513.jpg',
-    isProposedDemo: true,
+    isProposedDemo: false,
   },
 ];
 
@@ -100,7 +114,7 @@ export const PACKAGE_SERVICE_SLUGS: Record<
   string,
   { slugs: string[]; durationMinutes: number }
 > = {
-  'pkg-sanctuary-ritual': {
+  'pkg-refresh-day': {
     slugs: [
       'aquapure-dermapen-skin-spa',
       'precision-haircut-styling',
@@ -108,7 +122,7 @@ export const PACKAGE_SERVICE_SLUGS: Record<
     ],
     durationMinutes: 180,
   },
-  'pkg-evening-glamour': {
+  'pkg-evening-ready': {
     slugs: [
       'formal-party-makeup',
       'signature-blowout-styling',
@@ -116,7 +130,7 @@ export const PACKAGE_SERVICE_SLUGS: Record<
     ],
     durationMinutes: 180,
   },
-  'pkg-hair-atelier-revival': {
+  'pkg-hair-care': {
     slugs: [
       'hair-bonding-extensions',
       'precision-haircut-styling',
@@ -124,7 +138,7 @@ export const PACKAGE_SERVICE_SLUGS: Record<
     ],
     durationMinutes: 150,
   },
-  'pkg-bridal-pre-celebration': {
+  'pkg-pre-bridal': {
     slugs: [
       'custom-restorative-facial',
       'hair-bonding-extensions',
@@ -144,7 +158,7 @@ export function generateDemoVoucherCode(): string {
   for (let i = 0; i < 6; i++) {
     part += chars[Math.floor(Math.random() * chars.length)];
   }
-  return `DEMO-IKS-${part}`;
+  return `IKS-${part}`;
 }
 
 export function generateDemoOrderRef(

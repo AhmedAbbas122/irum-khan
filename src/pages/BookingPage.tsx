@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  MapPin,
   Award,
   CalendarCheck,
   CalendarPlus,
@@ -22,21 +23,12 @@ import {
   LiveAmbientBackground,
 } from '../components/MotionPrimitives';
 import { formatTimeDisplay } from '../lib/api';
-import {
-  cancelSalonBooking,
-  checkAvailability,
-  createSalonBooking,
-  lookupSalonBooking,
-  rescheduleSalonBooking,
-} from '../lib/salon-db';
-import {
-  calculatePointsFromSpend,
-  lookupLoyaltyMember,
-  registerLoyaltyMember,
-} from '../lib/loyalty-db';
+import { checkAvailability, createSalonBooking } from '../lib/salon-db';
 import { INITIAL_LOYALTY_CONFIG } from '../data/loyaltyData';
+import { getBranchById, SALON_BRANCHES } from '../data/salonBranches';
 import { BookingCalendar } from '../components/BookingCalendar';
 import { SafeImage } from '../components/SafeImage';
+import { OtpLookupGate } from '../components/OtpLookupGate';
 import {
   PaymentCheckoutSection,
   PaymentOrderSummaryCard,
@@ -51,9 +43,7 @@ import {
   calculatePaymentBreakdown,
   createPaymentOrder,
   executeDemoPaymentOutcome,
-  executeDemoPaymentRefund,
   generateOrderReference,
-  getPaymentAdapter,
 } from '../lib/payments';
 import type {
   DemoPaymentOutcome,
@@ -67,7 +57,7 @@ import type {
   BlockedDate,
   BookingDetailsMetadata,
   BookingSelectionType,
-  LoyaltyMember,
+  BranchId,
   SalonService,
   StaffMember,
   WorkingHour,
@@ -96,6 +86,8 @@ interface AvailabilityResponse {
 interface BookingConfirmation {
   booking: {
     bookingRef: string;
+    branchId?: BranchId;
+    branchName?: string;
     serviceId: number;
     serviceName: string;
     staffName: string | null;
@@ -110,24 +102,6 @@ interface BookingConfirmation {
   };
   whatsappUrl: string | null;
   calendarDownloadUrl: string;
-}
-
-interface LookupBookingResult {
-  bookingRef: string;
-  serviceId: number;
-  serviceName: string;
-  staffId: number | null;
-  staffName: string | null;
-  appointmentDate: string;
-  startTime: string;
-  endTime: string;
-  durationMinutes: number;
-  bookingType?: string;
-  serviceDetails?: string | null;
-  estimatedTotal?: number | null;
-  status: string;
-  canModify: boolean;
-  cancellationHours: number;
 }
 
 type SelectionTab = 'services' | 'packages' | 'custom_package';
@@ -150,9 +124,15 @@ export function BookingPage() {
   const workingHours = data?.workingHours ?? EMPTY_WORKING_HOURS;
   const blockedDates = data?.blockedDates ?? EMPTY_BLOCKED_DATES;
   const settings = data?.settings;
+  const showPrices = Boolean(settings?.showPrices);
 
   const [mode, setMode] = useState<'new' | 'manage'>('new');
   const [step, setStep] = useState<number>(1);
+  const [selectedBranchId, setSelectedBranchId] = useState<BranchId | null>(null);
+  const selectedBranch = useMemo(
+    () => (selectedBranchId ? getBranchById(selectedBranchId) : null),
+    [selectedBranchId],
+  );
 
   // Enhanced service & package selection state
   const [selectionTab, setSelectionTab] = useState<SelectionTab>('services');
@@ -203,35 +183,16 @@ export function BookingPage() {
     package: generateOrderReference('package'),
   }));
 
-  // IK Rewards state
+  // Digital stamp card rules from admin
   const loyaltyConfig = data?.loyalty?.config || INITIAL_LOYALTY_CONFIG;
-  const [rewardsLookupInput, setRewardsLookupInput] = useState('');
-  const [linkedMember, setLinkedMember] = useState<LoyaltyMember | null>(null);
-  const [rewardsCheckLoading, setRewardsCheckLoading] = useState(false);
-  const [rewardsCheckMessage, setRewardsCheckMessage] = useState<string | null>(
-    null,
-  );
-  const [enrollInRewards, setEnrollInRewards] = useState(false);
-  const [confirmedRewardsInfo, setConfirmedRewardsInfo] = useState<{
-    rewardsId: string;
-    currentBalance: number;
-    newlyEnrolled: boolean;
-  } | null>(null);
-
-  // Manage / Lookup state
-  const [lookupRef, setLookupRef] = useState('');
-  const [lookupEmail, setLookupEmail] = useState('');
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState<string | null>(null);
-  const [foundBooking, setFoundBooking] = useState<LookupBookingResult | null>(
-    null,
-  );
-  const [rescheduleDate, setRescheduleDate] = useState('');
-  const [rescheduleSlots, setRescheduleSlots] = useState<AvailabilitySlot[]>(
-    [],
-  );
-  const [rescheduleTime, setRescheduleTime] = useState('');
-  const [manageFeedback, setManageFeedback] = useState<string | null>(null);
+  const stampMinSpend = loyaltyConfig.stampMinSpendPkr ?? 3000;
+  const stampReward1Count = loyaltyConfig.stampReward1Count ?? 5;
+  const stampReward1Label =
+    loyaltyConfig.stampReward1Label || 'Free hair wash and blow-dry';
+  const stampReward2Count = loyaltyConfig.stampReward2Count ?? 10;
+  const stampReward2Label =
+    loyaltyConfig.stampReward2Label || 'Free manicure or pedicure';
+  const [joinStampCardNote, setJoinStampCardNote] = useState(false);
 
   // Preselect service when navigating from a service card or detail page
   useEffect(() => {
@@ -313,31 +274,32 @@ export function BookingPage() {
     if (selectionTab === 'packages' && selectedPackage) {
       return {
         totalAmount: selectedPackage.priceAmount,
-        hasDemoPricing: selectedPackage.isProposedDemo,
+        hasUnapprovedPricing: selectedPackage.priceAmount === 0,
         itemBreakdown: [] as Array<{
           service: SalonService;
           amount: number;
-          isDemoPrice: boolean;
+          displayLabel: string;
+          isFree: boolean;
         }>,
       };
     }
     const itemBreakdown = selectedServices.map((service) => {
-      const resolved = resolveGiftServicePrice(service);
+      const resolved = resolveGiftServicePrice(service, showPrices);
       return {
         service,
         amount: resolved.amount,
-        isDemoPrice: resolved.isDemoPrice,
+        displayLabel: resolved.displayLabel,
+        isFree: resolved.isFree,
       };
     });
     const totalAmount = itemBreakdown.reduce((sum, item) => sum + item.amount, 0);
-    const hasDemoPricing = itemBreakdown.some((item) => item.isDemoPrice);
-    return { totalAmount, hasDemoPricing, itemBreakdown };
-  }, [selectionTab, selectedPackage, selectedServices]);
+    const hasUnapprovedPricing = itemBreakdown.some(
+      (item) => item.amount === 0 && !item.isFree,
+    );
+    return { totalAmount, hasUnapprovedPricing, itemBreakdown };
+  }, [selectionTab, selectedPackage, selectedServices, showPrices]);
 
-  const estimatedEarnedPoints = useMemo(
-    () => calculatePointsFromSpend(pricingSummary.totalAmount, loyaltyConfig),
-    [pricingSummary.totalAmount, loyaltyConfig],
-  );
+  const qualifiesForStamp = pricingSummary.totalAmount >= stampMinSpend;
 
   const bookingOrderType: PaymentOrderType =
     activeBookingType === 'package' || activeBookingType === 'custom_package'
@@ -355,22 +317,22 @@ export function BookingPage() {
         {
           id: selectedPackage.id,
           name: selectedPackage.name,
-          category: 'Curated Salon Package',
+          category: 'Salon Package',
           quantity: 1,
           unitAmountPkr: selectedPackage.priceAmount,
-          isEstimatedPricing: selectedPackage.isProposedDemo,
+          isEstimatedPricing: selectedPackage.priceAmount === 0,
           durationMinutes: combinedDurationMinutes,
         },
       ]);
     }
     return calculatePaymentBreakdown(
-      pricingSummary.itemBreakdown.map(({ service, amount, isDemoPrice }) => ({
+      pricingSummary.itemBreakdown.map(({ service, amount, isFree }) => ({
         id: `srv-${service.id}`,
         name: service.name,
         category: service.category,
         quantity: 1,
         unitAmountPkr: amount,
-        isEstimatedPricing: isDemoPrice,
+        isEstimatedPricing: amount === 0 && !isFree,
         durationMinutes: service.bookingDurationMinutes,
       })),
     );
@@ -382,6 +344,7 @@ export function BookingPage() {
   ]);
 
   const canProceedFromStep1 = useMemo(() => {
+    if (!selectedBranchId) return false;
     if (selectionTab === 'packages') {
       return Boolean(selectedPackage) && effectiveServiceIds.length > 0;
     }
@@ -389,7 +352,13 @@ export function BookingPage() {
       return selectedServices.length >= 2;
     }
     return selectedServices.length >= 1;
-  }, [selectionTab, selectedPackage, effectiveServiceIds.length, selectedServices.length]);
+  }, [
+    selectedBranchId,
+    selectionTab,
+    selectedPackage,
+    effectiveServiceIds.length,
+    selectedServices.length,
+  ]);
 
   const selectedStaff = useMemo(
     () => staff.find((m) => m.id === selectedStaffId) || null,
@@ -424,9 +393,9 @@ export function BookingPage() {
     }
   };
 
-  // Fetch real availability whenever selected services/package, staff, or date changes
+  // Fetch branch-specific availability whenever branch, services, staff, or date changes
   useEffect(() => {
-    if (effectiveServiceIds.length === 0 || !selectedDate) {
+    if (!selectedBranchId || effectiveServiceIds.length === 0 || !selectedDate) {
       setAvailability((prev) => (prev === null ? prev : null));
       return;
     }
@@ -437,6 +406,7 @@ export function BookingPage() {
 
     checkAvailability({
       date: selectedDate,
+      branchId: selectedBranchId,
       durationMinutes: Math.max(15, combinedDurationMinutes),
       staffId: selectedStaffId,
       workingHours,
@@ -457,7 +427,7 @@ export function BookingPage() {
       .catch((err) => {
         if (!cancelled) {
           setSlotsError(
-            err instanceof Error ? err.message : 'Unable to fetch slots',
+            err instanceof Error ? err.message : 'Unable to load available times',
           );
         }
       })
@@ -469,6 +439,7 @@ export function BookingPage() {
       cancelled = true;
     };
   }, [
+    selectedBranchId,
     effectiveServiceIds,
     combinedDurationMinutes,
     selectedStaffId,
@@ -478,24 +449,6 @@ export function BookingPage() {
     staff,
   ]);
 
-  // Fetch reschedule availability in Manage mode (honouring full booked duration)
-  useEffect(() => {
-    if (!foundBooking || !rescheduleDate) {
-      setRescheduleSlots((prev) => (prev.length === 0 ? prev : []));
-      return;
-    }
-    checkAvailability({
-      date: rescheduleDate,
-      durationMinutes: foundBooking.durationMinutes,
-      staffId: foundBooking.staffId,
-      workingHours,
-      blockedDates,
-      staff,
-    })
-      .then((res) => setRescheduleSlots(res.slots.filter((s) => s.available)))
-      .catch(() => setRescheduleSlots([]));
-  }, [foundBooking, rescheduleDate, workingHours, blockedDates, staff]);
-
   const handleConfirmBooking = async (
     targetFlow: PaymentFlow = paymentFlow,
     targetProviderId: PaymentProviderId = paymentProviderId,
@@ -504,6 +457,7 @@ export function BookingPage() {
       : 'pending',
   ) => {
     if (
+      !selectedBranchId ||
       effectiveServiceIds.length === 0 ||
       !selectedDate ||
       !selectedTime ||
@@ -515,7 +469,6 @@ export function BookingPage() {
     setSubmitError(null);
     setPaymentOutcomeError(null);
 
-    const adapter = getPaymentAdapter(targetProviderId);
     const draftOrder = createPaymentOrder({
       orderType: bookingOrderType,
       providerId: targetProviderId,
@@ -527,28 +480,22 @@ export function BookingPage() {
         email: customerEmail,
       },
       metadata: {
+        branchId: selectedBranchId,
         bookingType: activeBookingType,
         appointmentDate: selectedDate,
         startTime: selectedTime,
       },
     });
-    const settledDemoOrder = executeDemoPaymentOutcome(draftOrder, targetOutcome);
-
-    if (settledDemoOrder.status === 'Failed') {
-      setOnlineStatusPreview('Failed');
-      setPaymentOutcomeError(
-        `Simulated ${adapter.meta.name} Payment Failed (Status: Failed): Your appointment was not submitted so you can retry payment, pick another Pakistani provider, or switch to Cash Payment at Salon.`,
-      );
-      return;
-    }
+    const settledOrder = executeDemoPaymentOutcome(draftOrder, targetOutcome);
 
     setSubmitting(true);
     try {
-      const activeNotes = linkedMember
-        ? `${notes.trim() ? `${notes.trim()} · ` : ''}[IK Rewards: ${linkedMember.rewardsId}]`
+      const activeNotes = joinStampCardNote
+        ? `${notes.trim() ? `${notes.trim()} · ` : ''}[Interested in Digital Stamp Card]`
         : notes;
 
       const result = await createSalonBooking({
+        branchId: selectedBranchId,
         serviceIds: effectiveServiceIds,
         bookingType: activeBookingType,
         packageTitle:
@@ -579,164 +526,17 @@ export function BookingPage() {
         catalog: data,
       });
 
-      if (linkedMember) {
-        setConfirmedRewardsInfo({
-          rewardsId: linkedMember.rewardsId,
-          currentBalance: linkedMember.pointsBalance,
-          newlyEnrolled: false,
-        });
-      } else if (enrollInRewards) {
-        try {
-          const snapshot = await registerLoyaltyMember({
-            fullName: customerName,
-            phone: customerPhone,
-            email: customerEmail,
-            config: loyaltyConfig,
-          });
-          setConfirmedRewardsInfo({
-            rewardsId: snapshot.member.rewardsId,
-            currentBalance: snapshot.member.pointsBalance,
-            newlyEnrolled: true,
-          });
-        } catch {
-          try {
-            const existing = await lookupLoyaltyMember(customerPhone);
-            if (existing) {
-              setConfirmedRewardsInfo({
-                rewardsId: existing.member.rewardsId,
-                currentBalance: existing.member.pointsBalance,
-                newlyEnrolled: false,
-              });
-            }
-          } catch {
-            // Non-blocking: booking still succeeded
-          }
-        }
-      } else {
-        setConfirmedRewardsInfo(null);
-      }
-
       setConfirmedPaymentOrder({
-        ...settledDemoOrder,
+        ...settledOrder,
         linkedEntityRef: result.booking.bookingRef,
       });
       setConfirmation(result);
     } catch (err) {
       setSubmitError(
-        err instanceof Error ? err.message : 'Failed to confirm booking.',
+        err instanceof Error ? err.message : 'Could not save your booking. Please try again.',
       );
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleCheckBookingRewards = async () => {
-    const queryInput = rewardsLookupInput.trim() || customerPhone.trim();
-    if (!queryInput) {
-      setRewardsCheckMessage(
-        'Enter your phone number or IK Rewards ID (e.g. IKR-482910) first.',
-      );
-      return;
-    }
-    setRewardsCheckLoading(true);
-    setRewardsCheckMessage(null);
-    try {
-      const snap = await lookupLoyaltyMember(queryInput);
-      if (snap) {
-        setLinkedMember(snap.member);
-        setEnrollInRewards(false);
-        setRewardsCheckMessage(
-          `Verified ${snap.member.rewardsId} (${snap.member.tier} · ${snap.member.pointsBalance.toLocaleString()} pts available)`,
-        );
-      } else {
-        setLinkedMember(null);
-        setRewardsCheckMessage(
-          'No membership found yet for this mobile/ID. Tick below to join automatically and receive welcome points.',
-        );
-      }
-    } catch (err) {
-      setRewardsCheckMessage(
-        err instanceof Error ? err.message : 'Unable to check IK Rewards ID.',
-      );
-    } finally {
-      setRewardsCheckLoading(false);
-    }
-  };
-
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLookupLoading(true);
-    setLookupError(null);
-    setManageFeedback(null);
-    setFoundBooking(null);
-    try {
-      const booking = await lookupSalonBooking(
-        lookupRef.trim(),
-        lookupEmail.trim(),
-        settings?.cancellationHours ?? 24,
-      );
-      setFoundBooking(booking);
-    } catch (err) {
-      setLookupError(
-        err instanceof Error ? err.message : 'Unable to locate appointment.',
-      );
-    } finally {
-      setLookupLoading(false);
-    }
-  };
-
-  const handleCancelExisting = async () => {
-    if (!foundBooking) return;
-    setLookupLoading(true);
-    setLookupError(null);
-    try {
-      const res = await cancelSalonBooking(
-        foundBooking.bookingRef,
-        lookupEmail.trim(),
-        settings?.cancellationHours ?? 24,
-      );
-      setFoundBooking({
-        ...foundBooking,
-        status: res.status,
-        canModify: false,
-      });
-      setManageFeedback('Your appointment has been cancelled.');
-    } catch (err) {
-      setLookupError(
-        err instanceof Error ? err.message : 'Failed to cancel appointment.',
-      );
-    } finally {
-      setLookupLoading(false);
-    }
-  };
-
-  const handleRescheduleExisting = async () => {
-    if (!foundBooking || !rescheduleDate || !rescheduleTime || !data) return;
-    setLookupLoading(true);
-    setLookupError(null);
-    try {
-      const updated = await rescheduleSalonBooking({
-        bookingRef: foundBooking.bookingRef,
-        email: lookupEmail.trim(),
-        newDate: rescheduleDate,
-        newStartTime: rescheduleTime,
-        catalog: data,
-      });
-      setFoundBooking({
-        ...foundBooking,
-        ...updated,
-      });
-      setRescheduleDate('');
-      setRescheduleTime('');
-      setManageFeedback(
-        'Your appointment has been rescheduled and sent for salon confirmation.',
-      );
-    } catch (err) {
-      setLookupError(
-        err instanceof Error ? err.message : 'Failed to reschedule appointment.',
-      );
-    } finally {
-      setLookupLoading(false);
     }
   };
 
@@ -777,11 +577,6 @@ export function BookingPage() {
     [confirmation],
   );
 
-  const foundDetails = useMemo(
-    () => parseServiceDetails(foundBooking?.serviceDetails),
-    [foundBooking],
-  );
-
   const selectionSummaryLabel = useMemo(() => {
     if (activeBookingType === 'package' && selectedPackage) {
       return selectedPackage.name;
@@ -819,7 +614,7 @@ export function BookingPage() {
               Book an Appointment
             </h1>
             <p className="text-sm sm:text-base text-[#E8D5C4]/85">
-              Select a single treatment, combine multiple salon services, reserve a curated package, or build your own bespoke salon experience.
+              Choose your branch first (G-10 or F-6), pick one or more services, and choose a time that suits you.
             </p>
           </motion.div>
 
@@ -833,7 +628,7 @@ export function BookingPage() {
                   : 'text-[#E8D5C4]/80 hover:text-[#F5EFE8]'
               }`}
             >
-              <span className="relative z-10">New Reservation</span>
+              <span className="relative z-10">New Booking</span>
             </button>
             <button
               type="button"
@@ -859,198 +654,14 @@ export function BookingPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.25, ease: LUXURY_EASE }}
-            className="max-w-3xl mx-auto bg-white border border-[#171513]/12 p-6 sm:p-10 space-y-8 shadow-[0_14px_40px_-24px_rgba(23,21,19,0.25)]"
+            className="max-w-3xl mx-auto"
           >
-            <div className="space-y-2">
-              <h2 className="font-serif-editorial text-3xl text-[#171513]">
-                Check Status, Reschedule or Cancel
-              </h2>
-              <p className="text-sm text-[#171513]/75">
-                Enter your booking reference and the email address used when reserving your visit.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleLookup}
-              className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end"
-            >
-              <div className="sm:col-span-5 space-y-1.5">
-                <label className="block text-xs tracking-[0.14em] uppercase text-[#171513]/70">
-                  Booking Reference
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={lookupRef}
-                  onChange={(e) => setLookupRef(e.target.value)}
-                  placeholder="IKS-261205-XXXXX"
-                  className="w-full h-11 px-3.5 border border-[#171513]/20 text-sm uppercase focus:outline-none focus:border-[#9B322C]"
-                />
-              </div>
-              <div className="sm:col-span-5 space-y-1.5">
-                <label className="block text-xs tracking-[0.14em] uppercase text-[#171513]/70">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={lookupEmail}
-                  onChange={(e) => setLookupEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full h-11 px-3.5 border border-[#171513]/20 text-sm focus:outline-none focus:border-[#9B322C]"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  disabled={lookupLoading}
-                  className="w-full h-11 bg-[#171513] text-[#F5EFE8] text-xs tracking-[0.14em] uppercase hover:bg-[#9B322C] transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>Find</span>
-                </button>
-              </div>
-            </form>
-
-            {lookupError && (
-              <div className="p-4 bg-[#9B322C]/10 border border-[#9B322C]/30 text-sm text-[#9B322C]">
-                {lookupError}
-              </div>
-            )}
-
-            {manageFeedback && (
-              <div className="p-4 bg-[#E8D5C4] border border-[#171513]/15 text-sm text-[#171513]">
-                {manageFeedback}
-              </div>
-            )}
-
-            {foundBooking && (
-              <div className="border-t border-[#171513]/12 pt-6 space-y-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-xs tracking-[0.16em] uppercase text-[#A99586]">
-                      Reference · {foundBooking.bookingRef}
-                    </p>
-                    <h3 className="font-serif-editorial text-3xl text-[#171513]">
-                      {foundBooking.serviceName}
-                    </h3>
-                    <p className="text-sm text-[#171513]/80 tabular-nums">
-                      {foundBooking.appointmentDate} ·{' '}
-                      {formatTimeDisplay(foundBooking.startTime)} –{' '}
-                      {formatTimeDisplay(foundBooking.endTime)} ({foundBooking.durationMinutes} min)
-                      {foundBooking.staffName
-                        ? ` · with ${foundBooking.staffName}`
-                        : ''}
-                    </p>
-                  </div>
-                  <div className="text-right space-y-1">
-                    <span className="inline-block text-xs tracking-[0.16em] uppercase font-medium px-3 py-1.5 border border-[#171513]/20 bg-[#F5EFE8]">
-                      Status: {foundBooking.status}
-                    </span>
-                    {typeof foundBooking.estimatedTotal === 'number' &&
-                      foundBooking.estimatedTotal > 0 && (
-                        <p className="text-xs text-[#171513]/75 tabular-nums">
-                          Est. Total: {formatPkr(foundBooking.estimatedTotal)}
-                        </p>
-                      )}
-                  </div>
-                </div>
-
-                {foundDetails && foundDetails.services.length > 1 && (
-                  <div className="bg-[#F5EFE8]/70 border border-[#171513]/10 p-4 space-y-2">
-                    <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
-                      Included Treatments
-                    </p>
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-[#171513]/85">
-                      {foundDetails.services.map((srv) => (
-                        <li key={srv.id} className="flex items-center gap-2">
-                          <Check className="w-3.5 h-3.5 text-[#9B322C] shrink-0" />
-                          <span>{srv.name}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {foundBooking.canModify ? (
-                  <div className="space-y-6 bg-[#F5EFE8]/60 p-6 border border-[#171513]/10">
-                    <div className="space-y-3">
-                      <p className="text-xs tracking-[0.16em] uppercase text-[#171513]">
-                        Reschedule Appointment
-                      </p>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <BookingCalendar
-                          selectedDate={rescheduleDate}
-                          onSelectDate={(d) => {
-                            setRescheduleDate(d);
-                            setRescheduleTime('');
-                          }}
-                          workingHours={workingHours}
-                          blockedDates={blockedDates}
-                          selectedStaffId={foundBooking.staffId}
-                        />
-                        <div className="space-y-3">
-                          <p className="text-xs tracking-[0.14em] uppercase text-[#A99586]">
-                            {rescheduleDate
-                              ? `Open Times for ${rescheduleDate}`
-                              : 'Select a new date on the calendar'}
-                          </p>
-                          <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
-                            {rescheduleSlots.map((slot) => (
-                              <button
-                                key={slot.time}
-                                type="button"
-                                onClick={() => setRescheduleTime(slot.time)}
-                                className={`py-2.5 px-3 text-xs tabular-nums border transition-colors ${
-                                  rescheduleTime === slot.time
-                                    ? 'bg-[#9B322C] text-[#F5EFE8] border-[#9B322C]'
-                                    : 'bg-white border-[#171513]/15 hover:border-[#171513]'
-                                }`}
-                              >
-                                {formatTimeDisplay(slot.time)}
-                              </button>
-                            ))}
-                          </div>
-                          {rescheduleDate && rescheduleSlots.length === 0 && (
-                            <p className="text-xs text-[#A99586]">
-                              No open slots available on this date.
-                            </p>
-                          )}
-                          {rescheduleTime && (
-                            <button
-                              type="button"
-                              onClick={handleRescheduleExisting}
-                              disabled={lookupLoading}
-                              className="w-full py-3 bg-[#171513] text-[#F5EFE8] text-xs tracking-[0.16em] uppercase hover:bg-[#9B322C] transition-colors"
-                            >
-                              Confirm New Time
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-[#171513]/10 flex flex-wrap items-center justify-between gap-4">
-                      <p className="text-xs text-[#171513]/70">
-                        Need to cancel? Notice window: {foundBooking.cancellationHours} hours prior.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleCancelExisting}
-                        disabled={lookupLoading}
-                        className="px-5 py-2.5 border border-[#9B322C] text-[#9B322C] text-xs tracking-[0.14em] uppercase hover:bg-[#9B322C] hover:text-[#F5EFE8] transition-colors"
-                      >
-                        Cancel Appointment
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#171513]/70">
-                    Online rescheduling and cancellation are closed within {foundBooking.cancellationHours} hours of the appointment or once cancelled/completed. Please contact {settings?.phonePrimary || '+92 51 2352244'} for assistance.
-                  </p>
-                )}
-              </div>
-            )}
+            <OtpLookupGate
+              purpose="booking"
+              heading="Check, Reschedule or Cancel a Booking"
+              description="For your privacy, we do not show booking details from just a reference number or email. Verify first or message your branch on WhatsApp."
+              whatsappContext="my booking"
+            />
           </motion.div>
         ) : confirmation ? (
           /* Booking Confirmation */
@@ -1074,13 +685,21 @@ export function BookingPage() {
                   Thank You, {customerName}.
                 </h2>
                 <p className="text-sm text-[#171513]/75">
-                  Your time slot has been reserved in our schedule. Our salon concierge will confirm your appointment shortly.
+                  Your time slot request has been saved. Our {confirmation.booking.branchName || selectedBranch?.shortName || 'branch'} team will confirm it shortly.
                 </p>
               </div>
             </div>
 
             <div className="bg-[#F5EFE8] border border-[#171513]/10 p-6 space-y-5 text-sm">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
+                    Branch
+                  </p>
+                  <p className="font-medium text-base text-[#171513] mt-0.5">
+                    {confirmation.booking.branchName || selectedBranch?.shortName || 'G-10'}
+                  </p>
+                </div>
                 <div>
                   <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
                     Booking Reference
@@ -1101,18 +720,10 @@ export function BookingPage() {
                 </div>
                 <div>
                   <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
-                    Reservation Title
+                    Selected Service
                   </p>
                   <p className="font-medium text-[#171513] mt-0.5">
                     {confirmation.booking.serviceName}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
-                    Specialist
-                  </p>
-                  <p className="font-medium text-[#171513] mt-0.5">
-                    {confirmation.booking.staffName || 'Next Available Specialist'}
                   </p>
                 </div>
               </div>
@@ -1120,7 +731,7 @@ export function BookingPage() {
               {confirmationDetails && (
                 <div className="pt-4 border-t border-[#171513]/10 space-y-2.5">
                   <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
-                    Selected Services &amp; Estimated Cost
+                    Services &amp; Pricing
                   </p>
                   {confirmationDetails.includedItems &&
                   confirmationDetails.includedItems.length > 0 ? (
@@ -1146,8 +757,11 @@ export function BookingPage() {
                             </span>
                           </span>
                           <span className="tabular-nums font-medium">
-                            {formatPkr(srv.priceAmount)}
-                            {srv.isDemoPrice ? ' *' : ''}
+                            {srv.isFree
+                              ? 'Free'
+                              : srv.priceAmount > 0
+                                ? formatPkr(srv.priceAmount)
+                                : 'Price on consultation'}
                           </span>
                         </li>
                       ))}
@@ -1155,63 +769,39 @@ export function BookingPage() {
                   )}
                   <div className="pt-2 border-t border-[#171513]/10 flex items-center justify-between text-sm font-medium text-[#171513]">
                     <span>
-                      Combined Estimated Total ({confirmation.booking.durationMinutes} min)
+                      Total ({confirmation.booking.durationMinutes} min)
                     </span>
                     <span className="tabular-nums text-[#9B322C]">
-                      {formatPkr(confirmationDetails.estimatedTotal)}
+                      {confirmationDetails.estimatedTotal > 0
+                        ? formatPkr(confirmationDetails.estimatedTotal)
+                        : confirmationDetails.services.every((s) => s.isFree)
+                          ? 'Free'
+                          : 'Price on consultation'}
                     </span>
                   </div>
-                  {confirmationDetails.hasDemoPricing && (
-                    <p className="text-[11px] text-[#A99586]">
-                      * Indicative estimate only; final pricing is confirmed by salon concierge upon consultation.
-                    </p>
-                  )}
                 </div>
               )}
             </div>
 
             {confirmedPaymentOrder && (
               <div className="space-y-3">
-                <PaymentOrderSummaryCard
-                  order={confirmedPaymentOrder}
-                  onSimulateRefund={() =>
-                    setConfirmedPaymentOrder((prev) =>
-                      prev ? executeDemoPaymentRefund(prev) : null,
-                    )
-                  }
-                  onSimulatePaidFromPending={() =>
-                    setConfirmedPaymentOrder((prev) =>
-                      prev ? executeDemoPaymentOutcome(prev, 'paid') : null,
-                    )
-                  }
-                />
-                <p className="text-[11px] text-[#171513]/70">
-                  Note: Your salon time slot is recorded in the schedule, while the payment record above is a frontend demonstration only and has not been verified in a real payment system.
-                </p>
+                <PaymentOrderSummaryCard order={confirmedPaymentOrder} />
               </div>
             )}
 
             <div className="space-y-4">
-              {estimatedEarnedPoints > 0 && (
+              {qualifiesForStamp && (
                 <div className="rounded-2xl bg-[#E8D5C4]/65 border border-[#171513]/12 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <p className="text-[11px] tracking-[0.18em] uppercase text-[#9B322C] font-medium">
-                      Irum Khan Rewards
+                      Digital Stamp Card
                     </p>
-                    <p className="font-serif-editorial text-2xl text-[#171513] tabular-nums">
-                      Est. +{estimatedEarnedPoints.toLocaleString()} points on visit completion
+                    <p className="font-serif-editorial text-2xl text-[#171513]">
+                      This visit qualifies for 1 digital stamp
                     </p>
-                    {confirmedRewardsInfo ? (
-                      <p className="text-xs text-[#171513]/80 tabular-nums">
-                        {confirmedRewardsInfo.newlyEnrolled
-                          ? `Welcome to IK Rewards! Your ID is ${confirmedRewardsInfo.rewardsId} (${confirmedRewardsInfo.currentBalance.toLocaleString()} welcome pts active).`
-                          : `Linked Member ID: ${confirmedRewardsInfo.rewardsId} · Current balance: ${confirmedRewardsInfo.currentBalance.toLocaleString()} pts`}
-                      </p>
-                    ) : (
-                      <p className="text-xs text-[#171513]/75">
-                        Present your mobile number or IK Rewards ID at reception during checkout to credit these points.
-                      </p>
-                    )}
+                    <p className="text-xs text-[#171513]/75">
+                      Share your mobile number at reception after payment. {stampReward1Count} stamps: {stampReward1Label}. {stampReward2Count} stamps: {stampReward2Label}.
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -1219,7 +809,7 @@ export function BookingPage() {
                     className="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#171513] text-[#F5EFE8] text-xs tracking-[0.14em] uppercase hover:bg-[#9B322C] transition-colors whitespace-nowrap"
                   >
                     <Award className="w-4 h-4" />
-                    <span>IK Rewards Dashboard</span>
+                    <span>See Stamp Card</span>
                   </button>
                 </div>
               )}
@@ -1327,12 +917,67 @@ export function BookingPage() {
                     transition={{ duration: 0.24, ease: LUXURY_EASE }}
                     className="space-y-6"
                   >
-                    <div className="space-y-1.5">
-                      <h2 className="font-serif-editorial text-3xl sm:text-4xl text-[#171513]">
-                        1. Select Services or Packages
-                      </h2>
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <h2 className="font-serif-editorial text-3xl sm:text-4xl text-[#171513]">
+                          1. Which branch?
+                        </h2>
+                        <p className="text-sm text-[#171513]/70">
+                          Choose G-10 or F-6 first. Time slots are kept separate for each branch.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {SALON_BRANCHES.map((branch) => {
+                          const isSelected = selectedBranchId === branch.id;
+                          return (
+                            <button
+                              key={branch.id}
+                              type="button"
+                              data-testid={`select-branch-${branch.id}`}
+                              onClick={() => {
+                                setSelectedBranchId(branch.id);
+                                setSelectedTime('');
+                              }}
+                              className={`text-left p-5 rounded-2xl border liquid-hover space-y-2 transition-colors ${
+                                isSelected
+                                  ? 'liquid-glass-blush border-[#9B322C]'
+                                  : 'border-[#171513]/15 bg-white hover:border-[#171513]/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 font-serif-editorial text-2xl text-[#171513]">
+                                  <MapPin className="w-4 h-4 text-[#9B322C] shrink-0" />
+                                  <span>{branch.shortName} Branch</span>
+                                </span>
+                                {isSelected && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] tracking-[0.12em] uppercase text-[#9B322C] font-medium">
+                                    <Check className="w-3.5 h-3.5" />
+                                    Selected
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-[#171513]/75 leading-relaxed">
+                                {branch.address}
+                              </p>
+                              <p className="text-xs text-[#A99586] tabular-nums">
+                                WhatsApp: {branch.whatsappDisplay}
+                                {branch.phoneDisplay
+                                  ? ` · Tel: ${branch.phoneDisplay}`
+                                  : ''}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#171513]/10 space-y-1.5">
+                      <h3 className="font-serif-editorial text-2xl sm:text-3xl text-[#171513]">
+                        Now Select Your Services
+                      </h3>
                       <p className="text-sm text-[#171513]/70">
-                        Book a single treatment, select multiple services for one visit, choose a curated salon package, or design your own bespoke package.
+                        Pick a single service, combine multiple services for one visit, choose a package, or build your own.
                       </p>
                     </div>
 
@@ -1408,10 +1053,10 @@ export function BookingPage() {
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div>
                                 <p className="text-xs tracking-[0.16em] uppercase text-[#9B322C]">
-                                  Bespoke Salon Builder
+                                  Build Your Own Package
                                 </p>
                                 <p className="text-sm text-[#171513]/80 mt-0.5">
-                                  Combine 2 or more treatments across any category into a personalised salon experience.
+                                  Combine 2 or more services across any category into one visit.
                                 </p>
                               </div>
                               <span className="text-xs tabular-nums text-[#171513]/75 whitespace-nowrap">
@@ -1510,8 +1155,10 @@ export function BookingPage() {
                               const isSelected = selectedServiceIds.includes(
                                 service.id,
                               );
-                              const { amount, isDemoPrice } =
-                                resolveGiftServicePrice(service);
+                              const { displayLabel } = resolveGiftServicePrice(
+                                service,
+                                showPrices,
+                              );
                               return (
                                 <button
                                   key={service.id}
@@ -1559,12 +1206,7 @@ export function BookingPage() {
                                   </div>
                                   <div className="pt-2.5 border-t border-[#171513]/10 flex items-center justify-between text-xs tabular-nums">
                                     <span className="font-medium text-[#171513]">
-                                      {formatPkr(amount)}
-                                      {isDemoPrice && (
-                                        <span className="text-[#A99586] font-normal ml-1">
-                                          (Est.)
-                                        </span>
-                                      )}
+                                      {displayLabel}
                                     </span>
                                     <span className="text-[#171513]/70">
                                       {service.durationConfirmed &&
@@ -1640,10 +1282,12 @@ export function BookingPage() {
                                 <div className="p-5 pt-3 border-t border-[#171513]/10 flex items-center justify-between gap-3">
                                   <div className="tabular-nums">
                                     <p className="text-sm font-medium text-[#171513]">
-                                      {formatPkr(pkg.priceAmount)}
+                                      {pkg.priceAmount > 0
+                                        ? formatPkr(pkg.priceAmount)
+                                        : 'Price on consultation'}
                                     </p>
                                     <p className="text-[11px] text-[#A99586]">
-                                      ~{estMins} min · Proposed Demo
+                                      ~{estMins} min
                                     </p>
                                   </div>
                                   <button
@@ -1718,7 +1362,7 @@ export function BookingPage() {
                           <div className="space-y-2">
                             <AnimatePresence initial={false}>
                             {pricingSummary.itemBreakdown.map(
-                              ({ service, amount, isDemoPrice }) => (
+                              ({ service, displayLabel }) => (
                                 <motion.div
                                   key={service.id}
                                   initial={{ opacity: 0, y: 6 }}
@@ -1733,8 +1377,7 @@ export function BookingPage() {
                                     </p>
                                     <p className="text-xs text-[#A99586] tabular-nums">
                                       ~{service.bookingDurationMinutes} min ·{' '}
-                                      {formatPkr(amount)}
-                                      {isDemoPrice ? ' (Est.)' : ''}
+                                      {displayLabel}
                                     </p>
                                   </div>
                                   <button
@@ -1756,7 +1399,7 @@ export function BookingPage() {
 
                         {exceedsSingleDayThreshold && (
                           <p className="text-xs text-[#9B322C]">
-                            Your combined treatments exceed 7 hours. Availability may require splitting into two separate appointments or booking via concierge.
+                            Your combined services take more than 7 hours. We may split them into two visits—please message us on WhatsApp if needed.
                           </p>
                         )}
                       </div>
@@ -1764,12 +1407,14 @@ export function BookingPage() {
 
                     <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <p className="text-xs text-[#171513]/65">
-                        {selectionTab === 'custom_package' &&
-                        selectedServices.length < 2
-                          ? 'Select at least 2 services to proceed with your custom package.'
-                          : pricingSummary.hasDemoPricing
-                            ? 'Prices marked Est. reflect indicative demonstration pricing until salon consultation.'
-                            : 'Final pricing confirmed upon consultation.'}
+                        {!selectedBranchId
+                          ? 'Please select G-10 or F-6 branch first.'
+                          : selectionTab === 'custom_package' &&
+                              selectedServices.length < 2
+                            ? 'Select at least 2 services for your custom package.'
+                            : pricingSummary.hasUnapprovedPricing
+                              ? 'Final price confirmed at consultation.'
+                              : 'Prices match our published salon menu.'}
                       </p>
                       <button
                         type="button"
@@ -2063,59 +1708,39 @@ export function BookingPage() {
                         />
                       </div>
 
-                      {/* Irum Khan Rewards Lookup & Opt-In */}
-                      <div className="sm:col-span-2 rounded-2xl bg-[#F5EFE8] border border-[#171513]/12 p-5 space-y-4">
+                      {/* Digital Stamp Card */}
+                      <div className="sm:col-span-2 rounded-2xl bg-[#F5EFE8] border border-[#171513]/12 p-5 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <Award className="w-4 h-4 text-[#9B322C]" />
                             <p className="text-xs tracking-[0.16em] uppercase font-medium text-[#171513]">
-                              Irum Khan Rewards
+                              Digital Stamp Card
                             </p>
                           </div>
-                          {estimatedEarnedPoints > 0 && (
-                            <span className="text-xs font-medium text-[#9B322C] tabular-nums">
-                              Est. +{estimatedEarnedPoints.toLocaleString()} pts ({loyaltyConfig.pointsPerUnit} pts / PKR {loyaltyConfig.spendUnitAmount.toLocaleString('en-PK')})
+                          {qualifiesForStamp && (
+                            <span className="text-xs font-medium text-[#9B322C]">
+                              Qualifies for +1 stamp
                             </span>
                           )}
                         </div>
-
-                        <div className="flex flex-col sm:flex-row gap-2.5">
+                        <p className="text-xs text-[#171513]/80 leading-relaxed">
+                          Collect 1 stamp for every paid visit of PKR{' '}
+                          <span className="tabular-nums font-medium">
+                            {stampMinSpend.toLocaleString('en-PK')}
+                          </span>{' '}
+                          or more. {stampReward1Count} stamps: {stampReward1Label}. {stampReward2Count} stamps: {stampReward2Label}.
+                        </p>
+                        <label className="flex items-center gap-2.5 text-xs text-[#171513]/85 cursor-pointer pt-1">
                           <input
-                            type="text"
-                            value={rewardsLookupInput}
-                            onChange={(e) => setRewardsLookupInput(e.target.value)}
-                            placeholder="IK Rewards ID (IKR-XXXXXX) or leave blank to use phone above"
-                            className="flex-1 h-10 px-3 bg-white border border-[#171513]/20 text-xs focus:outline-none focus:border-[#9B322C]"
+                            type="checkbox"
+                            checked={joinStampCardNote}
+                            onChange={(e) => setJoinStampCardNote(e.target.checked)}
+                            className="accent-[#9B322C]"
                           />
-                          <button
-                            type="button"
-                            onClick={handleCheckBookingRewards}
-                            disabled={rewardsCheckLoading}
-                            className="h-10 px-4 bg-[#171513] text-[#F5EFE8] text-xs tracking-[0.14em] uppercase hover:bg-[#9B322C] transition-colors whitespace-nowrap disabled:opacity-50"
-                          >
-                            {rewardsCheckLoading ? 'Checking...' : 'Check Member ID'}
-                          </button>
-                        </div>
-
-                        {rewardsCheckMessage && (
-                          <p className="text-xs text-[#171513]/85">
-                            {rewardsCheckMessage}
-                          </p>
-                        )}
-
-                        {!linkedMember && (
-                          <label className="flex items-center gap-2.5 text-xs text-[#171513]/85 cursor-pointer pt-1">
-                            <input
-                              type="checkbox"
-                              checked={enrollInRewards}
-                              onChange={(e) => setEnrollInRewards(e.target.checked)}
-                              className="accent-[#9B322C]"
-                            />
-                            <span>
-                              Enroll me in Irum Khan Rewards upon booking (+{loyaltyConfig.welcomeBonusPoints} welcome bonus points)
-                            </span>
-                          </label>
-                        )}
+                          <span>
+                            Please add me to the digital stamp card at reception when I visit.
+                          </span>
+                        </label>
                       </div>
                     </div>
 
@@ -2158,6 +1783,13 @@ export function BookingPage() {
                     </div>
 
                     <div className="bg-[#F5EFE8] border border-[#171513]/10 p-6 space-y-4 text-sm">
+                      <div className="flex justify-between gap-4 border-b border-[#171513]/10 pb-3">
+                        <span className="text-[#A99586]">Branch</span>
+                        <span className="font-medium text-right text-[#171513]">
+                          {selectedBranch?.shortName || 'Not selected'}
+                        </span>
+                      </div>
+
                       <div className="border-b border-[#171513]/10 pb-3 space-y-2.5">
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-[#A99586]">
@@ -2184,7 +1816,7 @@ export function BookingPage() {
                         ) : (
                           <ul className="space-y-1.5 pt-2 border-t border-[#171513]/10 text-xs text-[#171513]/85">
                             {pricingSummary.itemBreakdown.map(
-                              ({ service, amount, isDemoPrice }) => (
+                              ({ service, displayLabel }) => (
                                 <li
                                   key={service.id}
                                   className="flex items-center justify-between gap-4"
@@ -2194,8 +1826,7 @@ export function BookingPage() {
                                     {service.bookingDurationMinutes} min)
                                   </span>
                                   <span className="tabular-nums font-medium">
-                                    {formatPkr(amount)}
-                                    {isDemoPrice ? ' (Est.)' : ''}
+                                    {displayLabel}
                                   </span>
                                 </li>
                               ),
@@ -2206,11 +1837,16 @@ export function BookingPage() {
 
                       <div className="flex justify-between gap-4 border-b border-[#171513]/10 pb-3">
                         <span className="text-[#A99586]">
-                          Combined Estimated Total
+                          Total &amp; Time
                         </span>
                         <span className="font-semibold text-[#9B322C] tabular-nums text-right">
-                          {formatPkr(pricingSummary.totalAmount)} · ~
-                          {combinedDurationMinutes} min
+                          {pricingSummary.totalAmount > 0
+                            ? formatPkr(pricingSummary.totalAmount)
+                            : pricingSummary.itemBreakdown.length > 0 &&
+                                pricingSummary.itemBreakdown.every((i) => i.isFree)
+                              ? 'Free'
+                              : 'Price on consultation'}{' '}
+                          · ~{combinedDurationMinutes} min
                         </span>
                       </div>
 
@@ -2270,24 +1906,24 @@ export function BookingPage() {
                       onlineStatusPreview={onlineStatusPreview}
                       outcomeError={paymentOutcomeError}
                       salonAddress={
-                        settings?.address ||
-                        '3C, Centre Power Market, Street 41, G-10/4, Islamabad'
+                        selectedBranch?.address ||
+                        'G-10 (Centre Power Market) or F-6 Markaz, Islamabad'
                       }
                       busy={submitting}
                       primaryOnlineLabel={
                         submitting
-                          ? 'Reserving Slot...'
-                          : 'Demo: Simulate Paid & Reserve'
+                          ? 'Saving Booking...'
+                          : 'Confirm Booking Request'
                       }
                       primaryPendingLabel={
                         submitting
-                          ? 'Reserving...'
-                          : 'Demo: Hold Pending & Reserve'
+                          ? 'Saving...'
+                          : 'Hold Pending Confirmation'
                       }
                       primaryCashLabel={
                         submitting
-                          ? 'Reserving Slot...'
-                          : 'Confirm Cash Appointment (Demo)'
+                          ? 'Saving Booking...'
+                          : 'Book & Pay at Salon'
                       }
                     />
 
@@ -2384,7 +2020,7 @@ export function BookingPage() {
                             </p>
                           )}
                         {pricingSummary.itemBreakdown.map(
-                          ({ service, amount, isDemoPrice }) => (
+                          ({ service, displayLabel }) => (
                             <div
                               key={service.id}
                               className="flex items-start justify-between gap-3 bg-white/5 border border-white/10 px-3 py-2.5"
@@ -2395,8 +2031,7 @@ export function BookingPage() {
                                 </p>
                                 <p className="text-[11px] text-[#A99586] tabular-nums mt-0.5">
                                   ~{service.bookingDurationMinutes} min ·{' '}
-                                  {formatPkr(amount)}
-                                  {isDemoPrice ? ' (Est.)' : ''}
+                                  {displayLabel}
                                 </p>
                               </div>
                               {step === 1 && (
@@ -2432,25 +2067,30 @@ export function BookingPage() {
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-base font-medium text-[#F5EFE8]">
-                        <span>Estimated Total</span>
+                        <span>Total</span>
                         <span className="tabular-nums text-[#B99A78]">
-                          {formatPkr(pricingSummary.totalAmount)}
+                          {pricingSummary.totalAmount > 0
+                            ? formatPkr(pricingSummary.totalAmount)
+                            : pricingSummary.itemBreakdown.length > 0 &&
+                                pricingSummary.itemBreakdown.every((i) => i.isFree)
+                              ? 'Free'
+                              : 'Price on consultation'}
                         </span>
                       </div>
-                      {estimatedEarnedPoints > 0 && (
+                      {qualifiesForStamp && (
                         <div className="flex items-center justify-between text-xs text-[#E8D5C4]">
                           <span className="flex items-center gap-1.5">
                             <Award className="w-3.5 h-3.5 text-[#B99A78]" />
-                            <span>IK Rewards Earned</span>
+                            <span>Digital Stamp Card</span>
                           </span>
-                          <span className="tabular-nums font-medium text-[#B99A78]">
-                            +{estimatedEarnedPoints.toLocaleString()} pts
+                          <span className="font-medium text-[#B99A78]">
+                            +1 stamp
                           </span>
                         </div>
                       )}
-                      {pricingSummary.hasDemoPricing && (
+                      {pricingSummary.hasUnapprovedPricing && (
                         <p className="text-[11px] text-[#A99586] leading-snug">
-                          Includes indicative demo pricing; final total confirmed at salon consultation.
+                          Final price confirmed during consultation at your branch.
                         </p>
                       )}
                     </div>
@@ -2480,12 +2120,18 @@ export function BookingPage() {
 
                   <div className="border-t border-white/10 pt-4">
                     <p className="text-[11px] tracking-[0.16em] uppercase text-[#A99586]">
-                      Location
+                      Branch
                     </p>
-                    <p className="text-[#E8D5C4]/80 text-xs leading-relaxed mt-0.5">
-                      {settings?.address ||
-                        '3C, Centre Power Market, Street 41, G-10/4, Islamabad'}
+                    <p className="text-[#F5EFE8] font-medium mt-0.5">
+                      {selectedBranch
+                        ? `${selectedBranch.shortName} Branch`
+                        : 'Choose G-10 or F-6 in step 1'}
                     </p>
+                    {selectedBranch && (
+                      <p className="text-[#E8D5C4]/80 text-xs leading-relaxed mt-0.5">
+                        {selectedBranch.address}
+                      </p>
+                    )}
                   </div>
                   </div>
                 </LiquidGlass>

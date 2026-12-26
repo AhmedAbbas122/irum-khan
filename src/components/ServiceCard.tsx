@@ -16,6 +16,7 @@ export function ServiceCard({ service, showPrices }: ServiceCardProps) {
     service.priceAmount,
     service.priceDisplay,
     showPrices,
+    service.slug,
   );
   const durationLabel =
     service.durationConfirmed && service.durationMinutes
