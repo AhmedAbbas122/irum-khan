@@ -1,0 +1,901 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLookupKey(key) {
+      return key is string && key.size() == 64 && key.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidBookingLookupKey(key) {
+      return isValidLookupKey(key);
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'ahmed.ghulam.abbas@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 120))
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'id', 'salonName', 'tagline', 'phonePrimary', 'phoneWhatsapp',
+          'email', 'address', 'instagramHandle', 'instagramUrl',
+          'showPrices', 'allowStaffSelection', 'cancellationHours',
+          'bookingNoticeText', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'salonName', 'tagline', 'phonePrimary', 'phoneWhatsapp',
+          'email', 'address', 'instagramHandle', 'instagramUrl',
+          'showPrices', 'allowStaffSelection', 'cancellationHours',
+          'bookingNoticeText', 'updatedAt'
+        ])
+        && data.id is int
+        && data.salonName is string && data.salonName.size() >= 2 && data.salonName.size() <= 120
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200
+        && data.phonePrimary is string && data.phonePrimary.size() >= 5 && data.phonePrimary.size() <= 40
+        && data.phoneWhatsapp is string && data.phoneWhatsapp.size() >= 5 && data.phoneWhatsapp.size() <= 40
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 300
+        && data.instagramHandle is string && data.instagramHandle.size() <= 80
+        && data.instagramUrl is string && data.instagramUrl.size() <= 300
+        && data.showPrices is bool
+        && data.allowStaffSelection is bool
+        && data.cancellationHours is int && data.cancellationHours >= 0 && data.cancellationHours <= 168
+        && data.bookingNoticeText is string && data.bookingNoticeText.size() <= 600
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'name', 'category', 'shortDescription', 'fullDescription',
+          'bookingDurationMinutes', 'durationConfirmed', 'imageUrl',
+          'featured', 'active', 'sortOrder', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'name', 'category', 'shortDescription', 'fullDescription',
+          'durationMinutes', 'bookingDurationMinutes', 'durationConfirmed',
+          'priceDisplay', 'priceAmount', 'imageUrl', 'featured', 'active',
+          'sortOrder', 'createdAt'
+        ])
+        && data.id is int
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.shortDescription is string && data.shortDescription.size() >= 2 && data.shortDescription.size() <= 300
+        && data.fullDescription is string && data.fullDescription.size() >= 2 && data.fullDescription.size() <= 2000
+        && (!('durationMinutes' in data) || data.durationMinutes == null || (data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 480))
+        && data.bookingDurationMinutes is int && data.bookingDurationMinutes >= 15 && data.bookingDurationMinutes <= 480
+        && data.durationConfirmed is bool
+        && (!('priceDisplay' in data) || data.priceDisplay == null || (data.priceDisplay is string && data.priceDisplay.size() <= 80))
+        && (!('priceAmount' in data) || data.priceAmount == null || (data.priceAmount is int && data.priceAmount >= 0))
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
+        && data.featured is bool
+        && data.active is bool
+        && data.sortOrder is int
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaff(data) {
+      return data.keys().hasAll(['id', 'name', 'role', 'specialties', 'active', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'role', 'specialties', 'bio', 'active', 'createdAt'])
+        && data.id is int
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.role is string && data.role.size() >= 2 && data.role.size() <= 120
+        && data.specialties is string && data.specialties.size() >= 1 && data.specialties.size() <= 250
+        && (!('bio' in data) || data.bio == null || (data.bio is string && data.bio.size() <= 500))
+        && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkingHour(data) {
+      return data.keys().hasAll(['id', 'dayOfWeek', 'dayLabel', 'isOpen', 'openTime', 'closeTime', 'slotIntervalMinutes'])
+        && data.keys().hasOnly(['id', 'dayOfWeek', 'dayLabel', 'isOpen', 'openTime', 'closeTime', 'slotIntervalMinutes'])
+        && data.id is int
+        && data.dayOfWeek is int && data.dayOfWeek >= 0 && data.dayOfWeek <= 6
+        && data.dayLabel is string && data.dayLabel.size() >= 3 && data.dayLabel.size() <= 30
+        && data.isOpen is bool
+        && data.openTime is string && data.openTime.size() == 5 && data.openTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.closeTime is string && data.closeTime.size() == 5 && data.closeTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.slotIntervalMinutes is int && data.slotIntervalMinutes >= 15 && data.slotIntervalMinutes <= 120;
+    }
+
+    function isValidBlockedDate(data) {
+      return data.keys().hasAll(['id', 'blockedDate', 'reason', 'allDay', 'createdAt'])
+        && data.keys().hasOnly(['id', 'blockedDate', 'reason', 'allDay', 'startTime', 'endTime', 'staffId', 'createdAt'])
+        && data.id is int
+        && data.blockedDate is string && data.blockedDate.size() == 10 && data.blockedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 200
+        && data.allDay is bool
+        && (!('startTime' in data) || data.startTime == null || (data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-9]{2}:[0-9]{2}$')))
+        && (!('endTime' in data) || data.endTime == null || (data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^[0-9]{2}:[0-9]{2}$')))
+        && (!('staffId' in data) || data.staffId == null || data.staffId is int)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'imageUrl', 'caption', 'isPlaceholder', 'sortOrder', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'category', 'imageUrl', 'caption', 'isPlaceholder', 'sortOrder', 'createdAt'])
+        && data.id is int
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
+        && data.caption is string && data.caption.size() <= 400
+        && data.isPlaceholder is bool
+        && data.sortOrder is int && data.sortOrder >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTestimonial(data) {
+      return data.keys().hasAll(['id', 'clientName', 'serviceCategory', 'quote', 'verified', 'createdAt'])
+        && data.keys().hasOnly(['id', 'clientName', 'serviceCategory', 'quote', 'verified', 'createdAt'])
+        && data.id is int
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100
+        && data.serviceCategory is string && data.serviceCategory.size() >= 2 && data.serviceCategory.size() <= 80
+        && data.quote is string && data.quote.size() >= 10 && data.quote.size() <= 600
+        && data.verified is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'id', 'slotId', 'bookingRef', 'serviceId', 'serviceName', 'appointmentDate',
+          'startTime', 'endTime', 'durationMinutes', 'customerName',
+          'customerPhone', 'customerEmail', 'bookingType', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slotId', 'bookingRef', 'serviceId', 'serviceName', 'staffId', 'staffName',
+          'appointmentDate', 'startTime', 'endTime', 'durationMinutes',
+          'customerName', 'customerPhone', 'customerEmail', 'notes',
+          'bookingType', 'serviceDetailsData', 'estimatedTotal', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is int
+        && isValidId(data.slotId)
+        && data.bookingRef is string && data.bookingRef.size() >= 6 && data.bookingRef.size() <= 40 && data.bookingRef.matches('^IKS-[0-9]{6}-[A-Z0-9]{5}$')
+        && data.serviceId is int
+        && data.serviceName is string && data.serviceName.size() >= 2 && data.serviceName.size() <= 200
+        && (!('staffId' in data) || data.staffId == null || data.staffId is int)
+        && (!('staffName' in data) || data.staffName == null || (data.staffName is string && data.staffName.size() <= 120))
+        && data.appointmentDate is string && data.appointmentDate.size() == 10 && data.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.durationMinutes is int && data.durationMinutes >= 15 && data.durationMinutes <= 480
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 32
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 180
+        && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 600))
+        && data.bookingType in ['single', 'multiple', 'package', 'custom_package']
+        && (!('serviceDetailsData' in data) || data.serviceDetailsData == null || data.serviceDetailsData is map)
+        && (!('estimatedTotal' in data) || data.estimatedTotal == null || (data.estimatedTotal is int && data.estimatedTotal >= 0))
+        && data.status in ['pending', 'confirmed', 'completed', 'cancelled', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookingSlot(data) {
+      return data.keys().hasAll([
+          'id', 'appointmentDate', 'startTime', 'endTime',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'appointmentDate', 'startTime', 'endTime',
+          'staffId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int
+        && data.appointmentDate is string && data.appointmentDate.size() == 10 && data.appointmentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.startTime is string && data.startTime.size() == 5 && data.startTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.endTime is string && data.endTime.size() == 5 && data.endTime.matches('^[0-9]{2}:[0-9]{2}$')
+        && (!('staffId' in data) || data.staffId == null || data.staffId is int)
+        && data.status in ['pending', 'confirmed', 'completed', 'cancelled', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlotAuth(data) {
+      return data.keys().hasAll(['bookingKey', 'createdAt'])
+        && data.keys().hasOnly(['bookingKey', 'createdAt'])
+        && isValidBookingLookupKey(data.bookingKey)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'subject', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'email', 'phone', 'subject', 'message', 'status', 'createdAt'])
+        && data.id is int
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 32))
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.status in ['unread', 'read', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLoyaltyConfig(data) {
+      return data.keys().hasAll([
+          'id', 'programmeName', 'pointsPerUnit', 'spendUnitAmount',
+          'welcomeBonusPoints', 'birthdayBonusPoints', 'referralBonusPoints',
+          'refereeBonusPoints', 'activeCampaignActive', 'activeCampaignTitle',
+          'activeCampaignDescription', 'activeCampaignBonusPoints',
+          'tierSilverMin', 'tierGoldMin', 'tierPlatinumMin',
+          'silverBenefits', 'goldBenefits', 'platinumBenefits', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'programmeName', 'pointsPerUnit', 'spendUnitAmount',
+          'welcomeBonusPoints', 'birthdayBonusPoints', 'referralBonusPoints',
+          'refereeBonusPoints', 'activeCampaignActive', 'activeCampaignTitle',
+          'activeCampaignDescription', 'activeCampaignBonusPoints',
+          'tierSilverMin', 'tierGoldMin', 'tierPlatinumMin',
+          'silverBenefits', 'goldBenefits', 'platinumBenefits', 'updatedAt'
+        ])
+        && data.id is int
+        && data.programmeName is string && data.programmeName.size() >= 2 && data.programmeName.size() <= 120
+        && data.pointsPerUnit is int && data.pointsPerUnit >= 1 && data.pointsPerUnit <= 1000
+        && data.spendUnitAmount is int && data.spendUnitAmount >= 100 && data.spendUnitAmount <= 100000
+        && data.welcomeBonusPoints is int && data.welcomeBonusPoints >= 0 && data.welcomeBonusPoints <= 5000
+        && data.birthdayBonusPoints is int && data.birthdayBonusPoints >= 0 && data.birthdayBonusPoints <= 5000
+        && data.referralBonusPoints is int && data.referralBonusPoints >= 0 && data.referralBonusPoints <= 5000
+        && data.refereeBonusPoints is int && data.refereeBonusPoints >= 0 && data.refereeBonusPoints <= 5000
+        && data.activeCampaignActive is bool
+        && data.activeCampaignTitle is string && data.activeCampaignTitle.size() <= 120
+        && data.activeCampaignDescription is string && data.activeCampaignDescription.size() <= 400
+        && data.activeCampaignBonusPoints is int && data.activeCampaignBonusPoints >= 0 && data.activeCampaignBonusPoints <= 5000
+        && data.tierSilverMin is int && data.tierSilverMin >= 0 && data.tierSilverMin <= 100000
+        && data.tierGoldMin is int && data.tierGoldMin >= 100 && data.tierGoldMin <= 100000
+        && data.tierPlatinumMin is int && data.tierPlatinumMin >= 200 && data.tierPlatinumMin <= 200000
+        && data.silverBenefits is string && data.silverBenefits.size() <= 300
+        && data.goldBenefits is string && data.goldBenefits.size() <= 300
+        && data.platinumBenefits is string && data.platinumBenefits.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoyaltyReward(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'description', 'pointsRequired',
+          'redemptionOptions', 'termsConditions', 'eligibility',
+          'imageUrl', 'bonusEligible', 'featured', 'active', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'description', 'pointsRequired',
+          'redemptionOptions', 'termsConditions', 'eligibility',
+          'imageUrl', 'bonusEligible', 'featured', 'active', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is int
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 600
+        && data.pointsRequired is int && data.pointsRequired >= 10 && data.pointsRequired <= 100000
+        && data.redemptionOptions is string && data.redemptionOptions.size() >= 2 && data.redemptionOptions.size() <= 300
+        && data.termsConditions is string && data.termsConditions.size() >= 2 && data.termsConditions.size() <= 600
+        && data.eligibility is string && data.eligibility.size() >= 2 && data.eligibility.size() <= 120
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
+        && data.bonusEligible is bool
+        && data.featured is bool
+        && data.active is bool
+        && data.sortOrder is int && data.sortOrder >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoyaltyMember(data) {
+      return data.keys().hasAll([
+          'id', 'memberKey', 'phoneHash', 'rewardsId', 'fullName',
+          'phone', 'phoneNormalized', 'pointsBalance', 'lifetimeEarned',
+          'lifetimeRedeemed', 'visitsCount', 'tier', 'status',
+          'referralCode', 'referralCredited', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'memberKey', 'phoneHash', 'rewardsId', 'fullName',
+          'phone', 'phoneNormalized', 'email', 'birthdayMonthDay',
+          'pointsBalance', 'lifetimeEarned', 'lifetimeRedeemed', 'visitsCount',
+          'tier', 'status', 'referralCode', 'referredBy', 'referralCredited',
+          'lastVisitDate', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int
+        && isValidLookupKey(data.memberKey)
+        && isValidLookupKey(data.phoneHash)
+        && data.rewardsId is string && data.rewardsId.size() == 10 && data.rewardsId.matches('^IKR-[0-9]{6}$')
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32
+        && data.phoneNormalized is string && data.phoneNormalized.size() >= 7 && data.phoneNormalized.size() <= 16 && data.phoneNormalized.matches('^[0-9]{7,16}$')
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 180))
+        && (!('birthdayMonthDay' in data) || data.birthdayMonthDay == null || (data.birthdayMonthDay is string && data.birthdayMonthDay.size() <= 10))
+        && data.pointsBalance is int && data.pointsBalance >= 0
+        && data.lifetimeEarned is int && data.lifetimeEarned >= 0
+        && data.lifetimeRedeemed is int && data.lifetimeRedeemed >= 0
+        && data.visitsCount is int && data.visitsCount >= 0
+        && data.tier in ['Silver', 'Gold', 'Platinum']
+        && data.status in ['active', 'suspended']
+        && data.referralCode is string && data.referralCode.size() == 10 && data.referralCode.matches('^IKR-[0-9]{6}$')
+        && (!('referredBy' in data) || data.referredBy == null || (data.referredBy is string && data.referredBy.size() <= 40))
+        && data.referralCredited is bool
+        && (!('lastVisitDate' in data) || data.lastVisitDate == null || (data.lastVisitDate is string && data.lastVisitDate.size() <= 10))
+        && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoyaltyPhoneIndex(data) {
+      return data.keys().hasAll(['memberKey', 'rewardsId', 'createdAt'])
+        && data.keys().hasOnly(['memberKey', 'rewardsId', 'createdAt'])
+        && isValidLookupKey(data.memberKey)
+        && data.rewardsId is string && data.rewardsId.size() == 10 && data.rewardsId.matches('^IKR-[0-9]{6}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLoyaltyTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'memberKey', 'rewardsId', 'type', 'category',
+          'points', 'balanceAfter', 'description', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'memberKey', 'rewardsId', 'type', 'category',
+          'points', 'balanceAfter', 'amountSpentPkr', 'description',
+          'bookingRef', 'rewardTitle', 'redemptionRef', 'createdAt'
+        ])
+        && data.id is int
+        && isValidLookupKey(data.memberKey)
+        && data.rewardsId is string && data.rewardsId.size() == 10 && data.rewardsId.matches('^IKR-[0-9]{6}$')
+        && data.type in ['earn', 'bonus', 'redeem', 'refund', 'adjustment']
+        && data.category in ['visit', 'welcome', 'birthday', 'referral', 'campaign', 'service_bonus', 'redemption', 'admin_adjustment']
+        && data.points is int && data.points != 0
+        && data.balanceAfter is int && data.balanceAfter >= 0
+        && (!('amountSpentPkr' in data) || data.amountSpentPkr == null || (data.amountSpentPkr is int && data.amountSpentPkr >= 0))
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 300
+        && (!('bookingRef' in data) || data.bookingRef == null || (data.bookingRef is string && data.bookingRef.size() <= 40))
+        && (!('rewardTitle' in data) || data.rewardTitle == null || (data.rewardTitle is string && data.rewardTitle.size() <= 120))
+        && (!('redemptionRef' in data) || data.redemptionRef == null || (data.redemptionRef is string && data.redemptionRef.size() <= 40))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLoyaltyRedemption(data) {
+      return data.keys().hasAll([
+          'id', 'memberKey', 'rewardsId', 'redemptionRef', 'rewardDocId',
+          'rewardId', 'rewardTitle', 'rewardCategory', 'pointsCost',
+          'selectedOption', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'memberKey', 'rewardsId', 'redemptionRef', 'rewardDocId',
+          'rewardId', 'rewardTitle', 'rewardCategory', 'pointsCost',
+          'selectedOption', 'preferredDate', 'notes', 'staffNote',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int
+        && isValidLookupKey(data.memberKey)
+        && data.rewardsId is string && data.rewardsId.size() == 10 && data.rewardsId.matches('^IKR-[0-9]{6}$')
+        && data.redemptionRef is string && data.redemptionRef.size() >= 10 && data.redemptionRef.size() <= 32 && data.redemptionRef.matches('^IKRD-[0-9]{6}-[A-Z0-9]{5}$')
+        && isValidId(data.rewardDocId)
+        && data.rewardId is int
+        && data.rewardTitle is string && data.rewardTitle.size() >= 2 && data.rewardTitle.size() <= 120
+        && data.rewardCategory is string && data.rewardCategory.size() >= 2 && data.rewardCategory.size() <= 80
+        && data.pointsCost is int && data.pointsCost >= 10
+        && data.selectedOption is string && data.selectedOption.size() >= 2 && data.selectedOption.size() <= 160
+        && (!('preferredDate' in data) || data.preferredDate == null || (data.preferredDate is string && data.preferredDate.size() <= 10))
+        && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 400))
+        && (!('staffNote' in data) || data.staffNote == null || (data.staffNote is string && data.staffNote.size() <= 400))
+        && data.status in ['pending', 'approved', 'fulfilled', 'rejected', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsletterIndex(data) {
+      return data.keys().hasAll(['subscriberKey', 'createdAt'])
+        && data.keys().hasOnly(['subscriberKey', 'createdAt'])
+        && isValidLookupKey(data.subscriberKey)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll([
+          'id', 'subscriberKey', 'email', 'interest',
+          'source', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'subscriberKey', 'email', 'fullName', 'birthday',
+          'marketingConsent', 'provider', 'interest',
+          'source', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int && data.id > 0
+        && isValidLookupKey(data.subscriberKey)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 180
+        && (!('fullName' in data) || data.fullName == null || (data.fullName is string && data.fullName.size() <= 120))
+        && (!('birthday' in data) || data.birthday == null || (data.birthday is string && data.birthday.size() <= 10))
+        && (!('marketingConsent' in data) || data.marketingConsent is bool)
+        && (!('provider' in data) || data.provider == null || (data.provider is string && data.provider.size() <= 40))
+        && data.interest in [
+          'All Updates',
+          'Beauty Tips & Advice',
+          'New Treatments & Services',
+          'Salon News & Announcements',
+          'Seasonal Beauty Offers',
+          'Exclusive Customer Promotions',
+          'Birthday Offers',
+          'Loyalty Programme Updates',
+          'Special Events & Celebrations',
+          'Bridal & Couture',
+          'Hair & Skin Rituals',
+          'IK Rewards & Offers'
+        ]
+        && data.source in ['home', 'footer', 'newsletter_page', 'popup', 'website']
+        && data.status in ['subscribed', 'unsubscribed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminUid) && isValidAdminUser(incoming());
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSettings(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'salonName', 'tagline', 'phonePrimary', 'phoneWhatsapp', 'email',
+          'address', 'instagramHandle', 'instagramUrl', 'showPrices',
+          'allowStaffSelection', 'cancellationHours', 'bookingNoticeText', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(serviceId)
+        && isValidService(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name', 'category', 'shortDescription', 'fullDescription',
+          'durationMinutes', 'bookingDurationMinutes', 'durationConfirmed',
+          'priceDisplay', 'priceAmount', 'imageUrl', 'featured', 'active', 'sortOrder'
+        ]);
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /staff/{staffId} {
+      allow get: if isValidId(staffId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(staffId) && isValidStaff(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(staffId)
+        && isValidStaff(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'specialties', 'bio', 'active'
+        ]);
+      allow delete: if isAdmin() && isValidId(staffId);
+    }
+
+    match /workingHours/{dayId} {
+      allow get: if isValidId(dayId);
+      allow list: if resource.data.dayOfWeek >= 0 || isAdmin();
+      allow create: if isAdmin() && isValidId(dayId) && isValidWorkingHour(incoming());
+      allow update: if isAdmin()
+        && isValidId(dayId)
+        && isValidWorkingHour(incoming())
+        && incoming().id == existing().id
+        && incoming().dayOfWeek == existing().dayOfWeek
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dayLabel', 'isOpen', 'openTime', 'closeTime', 'slotIntervalMinutes'
+        ]);
+      allow delete: if isAdmin() && isValidId(dayId);
+    }
+
+    match /blockedDates/{blockId} {
+      allow get: if isValidId(blockId);
+      allow list: if resource.data.blockedDate >= '' || isAdmin();
+      allow create: if isAdmin() && isValidId(blockId) && isValidBlockedDate(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(blockId)
+        && isValidBlockedDate(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'blockedDate', 'reason', 'allDay', 'startTime', 'endTime', 'staffId'
+        ]);
+      allow delete: if isAdmin() && isValidId(blockId);
+    }
+
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if resource.data.sortOrder >= 0 || isAdmin();
+      allow create: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidGalleryItem(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'imageUrl', 'caption', 'isPlaceholder', 'sortOrder'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /testimonials/{testimonialId} {
+      allow get: if isValidId(testimonialId) && (resource.data.verified == true || isAdmin());
+      allow list: if resource.data.verified == true || isAdmin();
+      allow create: if isAdmin() && isValidId(testimonialId) && isValidTestimonial(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(testimonialId)
+        && isValidTestimonial(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'clientName', 'serviceCategory', 'quote', 'verified'
+        ]);
+      allow delete: if isAdmin() && isValidId(testimonialId);
+    }
+
+    match /bookings/{bookingKey} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || isValidBookingLookupKey(bookingKey);
+      allow create: if isValidBookingLookupKey(bookingKey)
+        && isValidBooking(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/bookingSlots/$(incoming().slotId))
+        && getAfter(/databases/$(database)/documents/bookingSlots/$(incoming().slotId)/auth/token).data.bookingKey == bookingKey;
+      allow update: if isValidBookingLookupKey(bookingKey)
+        && isValidBooking(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().slotId == existing().slotId
+        && incoming().bookingRef == existing().bookingRef
+        && incoming().customerEmail == existing().customerEmail
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'appointmentDate', 'startTime', 'endTime', 'staffId', 'staffName', 'updatedAt'
+          ]))
+          ||
+          (existing().status in ['pending', 'confirmed']
+            && (
+              (incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+              ||
+              (incoming().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['appointmentDate', 'startTime', 'endTime', 'status', 'updatedAt']))
+            )
+          )
+        )
+        && getAfter(/databases/$(database)/documents/bookingSlots/$(existing().slotId)).data.status == incoming().status
+        && getAfter(/databases/$(database)/documents/bookingSlots/$(existing().slotId)).data.updatedAt == request.time;
+      allow delete: if isAdmin() && isValidBookingLookupKey(bookingKey);
+    }
+
+    match /bookingSlots/{slotId} {
+      allow get: if isValidId(slotId);
+      allow list: if resource.data.appointmentDate >= '' || isAdmin();
+      allow create: if isValidId(slotId)
+        && isValidBookingSlot(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/bookingSlots/$(slotId)/auth/token)
+        && existsAfter(/databases/$(database)/documents/bookings/$(getAfter(/databases/$(database)/documents/bookingSlots/$(slotId)/auth/token).data.bookingKey));
+      allow update: if isValidId(slotId)
+        && isValidBookingSlot(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'appointmentDate', 'startTime', 'endTime', 'staffId', 'updatedAt'
+          ]))
+          ||
+          (existing().status in ['pending', 'confirmed']
+            && (
+              (incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+              ||
+              (incoming().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['appointmentDate', 'startTime', 'endTime', 'status', 'updatedAt']))
+            )
+            && getAfter(/databases/$(database)/documents/bookings/$(get(/databases/$(database)/documents/bookingSlots/$(slotId)/auth/token).data.bookingKey)).data.updatedAt == request.time
+          )
+        );
+      allow delete: if isAdmin() && isValidId(slotId);
+
+      match /auth/{authId} {
+        allow read: if false;
+        allow create: if authId == 'token'
+          && isValidId(slotId)
+          && isValidSlotAuth(incoming())
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/bookings/$(incoming().bookingKey));
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(slotId);
+      }
+    }
+
+    match /contactMessages/{messageId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().status == 'unread'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // 5. Irum Khan Rewards Collections
+    match /loyaltyConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && isValidLoyaltyConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && isValidLoyaltyConfig(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'programmeName', 'pointsPerUnit', 'spendUnitAmount',
+          'welcomeBonusPoints', 'birthdayBonusPoints', 'referralBonusPoints',
+          'refereeBonusPoints', 'activeCampaignActive', 'activeCampaignTitle',
+          'activeCampaignDescription', 'activeCampaignBonusPoints',
+          'tierSilverMin', 'tierGoldMin', 'tierPlatinumMin',
+          'silverBenefits', 'goldBenefits', 'platinumBenefits', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /loyaltyRewards/{rewardId} {
+      allow get: if isValidId(rewardId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(rewardId)
+        && isValidLoyaltyReward(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(rewardId)
+        && isValidLoyaltyReward(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'description', 'pointsRequired',
+          'redemptionOptions', 'termsConditions', 'eligibility',
+          'imageUrl', 'bonusEligible', 'featured', 'active', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(rewardId);
+    }
+
+    match /loyaltyPhoneIndex/{phoneHash} {
+      allow get: if isAdmin() || isValidLookupKey(phoneHash);
+      allow list: if isAdmin();
+      allow create: if isValidLookupKey(phoneHash)
+        && isValidLoyaltyPhoneIndex(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/loyaltyMembers/$(incoming().memberKey));
+      allow update: if isAdmin()
+        && isValidLookupKey(phoneHash)
+        && isValidLoyaltyPhoneIndex(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['memberKey', 'rewardsId']);
+      allow delete: if isAdmin() && isValidLookupKey(phoneHash);
+    }
+
+    match /loyaltyMembers/{memberKey} {
+      allow get: if isAdmin() || isValidLookupKey(memberKey);
+      allow list: if isAdmin();
+      allow create: if isValidLookupKey(memberKey)
+        && isValidLoyaltyMember(incoming())
+        && incoming().memberKey == memberKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/loyaltyPhoneIndex/$(incoming().phoneHash))
+        && (
+          isAdmin()
+          || (
+            incoming().lifetimeRedeemed == 0
+            && incoming().visitsCount == 0
+            && incoming().tier == 'Silver'
+            && incoming().status == 'active'
+            && incoming().referralCredited == false
+            && incoming().pointsBalance == incoming().lifetimeEarned
+            && (
+              (exists(/databases/$(database)/documents/loyaltyConfig/main)
+                && incoming().pointsBalance == get(/databases/$(database)/documents/loyaltyConfig/main).data.welcomeBonusPoints)
+              || (!exists(/databases/$(database)/documents/loyaltyConfig/main)
+                && incoming().pointsBalance >= 0
+                && incoming().pointsBalance <= 250)
+            )
+          )
+        );
+      allow update: if isValidLookupKey(memberKey)
+        && isValidLoyaltyMember(incoming())
+        && incoming().id == existing().id
+        && incoming().memberKey == existing().memberKey
+        && incoming().rewardsId == existing().rewardsId
+        && incoming().referralCode == existing().referralCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phone', 'phoneNormalized', 'phoneHash', 'email',
+            'birthdayMonthDay', 'pointsBalance', 'lifetimeEarned',
+            'lifetimeRedeemed', 'visitsCount', 'tier', 'status',
+            'referralCredited', 'lastVisitDate', 'notes', 'updatedAt'
+          ]))
+          ||
+          (existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['pointsBalance', 'lifetimeRedeemed', 'updatedAt'])
+            && incoming().pointsBalance < existing().pointsBalance
+            && incoming().pointsBalance >= 0
+            && incoming().lifetimeRedeemed == existing().lifetimeRedeemed + (existing().pointsBalance - incoming().pointsBalance)
+          )
+        );
+      allow delete: if isAdmin() && isValidLookupKey(memberKey);
+
+      match /transactions/{txId} {
+        allow get: if isAdmin() || (isValidLookupKey(memberKey) && isValidId(txId));
+        allow list: if isAdmin() || isValidLookupKey(memberKey);
+        allow create: if isValidLookupKey(memberKey)
+          && isValidId(txId)
+          && isValidLoyaltyTransaction(incoming())
+          && incoming().memberKey == memberKey
+          && incoming().createdAt == request.time
+          && (
+            isAdmin()
+            || (
+              incoming().type == 'earn'
+              && incoming().category == 'welcome'
+              && existsAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey))
+              && incoming().points == getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
+              && incoming().balanceAfter == incoming().points
+            )
+            || (
+              incoming().type == 'redeem'
+              && incoming().category == 'redemption'
+              && incoming().points < 0
+              && exists(/databases/$(database)/documents/loyaltyMembers/$(memberKey))
+              && getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
+                 == get(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance + incoming().points
+              && incoming().balanceAfter == getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
+            )
+          );
+        allow update: if false;
+        allow delete: if isAdmin() && isValidLookupKey(memberKey) && isValidId(txId);
+      }
+
+      match /redemptions/{redemptionId} {
+        allow get: if isAdmin() || (isValidLookupKey(memberKey) && isValidId(redemptionId));
+        allow list: if isAdmin() || isValidLookupKey(memberKey);
+        allow create: if isValidLookupKey(memberKey)
+          && isValidId(redemptionId)
+          && isValidLoyaltyRedemption(incoming())
+          && incoming().memberKey == memberKey
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/loyaltyRewards/$(incoming().rewardDocId))
+          && get(/databases/$(database)/documents/loyaltyRewards/$(incoming().rewardDocId)).data.active == true
+          && incoming().pointsCost == get(/databases/$(database)/documents/loyaltyRewards/$(incoming().rewardDocId)).data.pointsRequired
+          && getAfter(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance
+             == get(/databases/$(database)/documents/loyaltyMembers/$(memberKey)).data.pointsBalance - incoming().pointsCost;
+        allow update: if isAdmin()
+          && isValidLookupKey(memberKey)
+          && isValidId(redemptionId)
+          && isValidLoyaltyRedemption(incoming())
+          && incoming().id == existing().id
+          && incoming().memberKey == existing().memberKey
+          && incoming().rewardsId == existing().rewardsId
+          && incoming().redemptionRef == existing().redemptionRef
+          && incoming().rewardDocId == existing().rewardDocId
+          && incoming().rewardId == existing().rewardId
+          && incoming().pointsCost == existing().pointsCost
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'staffNote', 'preferredDate', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidLookupKey(memberKey) && isValidId(redemptionId);
+      }
+    }
+
+    match /{path=**}/transactions/{txId} {
+      allow list: if isAdmin();
+    }
+
+    match /{path=**}/redemptions/{redemptionId} {
+      allow list: if isAdmin();
+    }
+
+    // 6. Free Salon Newsletter Collections
+    match /newsletterIndex/{subscriberKey} {
+      allow get: if isAdmin() || isValidLookupKey(subscriberKey);
+      allow list: if isAdmin();
+      allow create: if isValidLookupKey(subscriberKey)
+        && isValidNewsletterIndex(incoming())
+        && incoming().subscriberKey == subscriberKey
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/newsletterSubscribers/$(subscriberKey));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidLookupKey(subscriberKey);
+    }
+
+    match /newsletterSubscribers/{subscriberKey} {
+      allow get, list: if isAdmin();
+      allow create: if isValidLookupKey(subscriberKey)
+        && isValidNewsletterSubscriber(incoming())
+        && incoming().subscriberKey == subscriberKey
+        && incoming().status == 'subscribed'
+        && incoming().marketingConsent == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/newsletterIndex/$(subscriberKey));
+      allow update: if isAdmin()
+        && isValidLookupKey(subscriberKey)
+        && isValidNewsletterSubscriber(incoming())
+        && incoming().id == existing().id
+        && incoming().subscriberKey == existing().subscriberKey
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'interest', 'fullName', 'birthday', 'marketingConsent', 'provider', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidLookupKey(subscriberKey);
+    }
+  }
+}

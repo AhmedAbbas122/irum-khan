@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Irum Khan Salon \u0026 Academy",
+  "description": "Luxury hair, bridal makeup, skin, spa, and Pivot Point academy experience with online appointment booking and salon concierge management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

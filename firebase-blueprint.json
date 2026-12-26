@@ -1,0 +1,627 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized salon administrator record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "SalonSettings": {
+      "title": "SalonSettings",
+      "description": "Global salon configuration and booking policy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "salonName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "phonePrimary": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "phoneWhatsapp": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "instagramHandle": { "type": "string", "maxLength": 80 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "showPrices": { "type": "boolean" },
+        "allowStaffSelection": { "type": "boolean" },
+        "cancellationHours": { "type": "integer" },
+        "bookingNoticeText": { "type": "string", "maxLength": 600 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "salonName",
+        "tagline",
+        "phonePrimary",
+        "phoneWhatsapp",
+        "email",
+        "address",
+        "instagramHandle",
+        "instagramUrl",
+        "showPrices",
+        "allowStaffSelection",
+        "cancellationHours",
+        "bookingNoticeText",
+        "updatedAt"
+      ]
+    },
+    "SalonService": {
+      "title": "SalonService",
+      "description": "Salon treatment or academy consultation service.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortDescription": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "fullDescription": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "durationMinutes": { "type": "integer" },
+        "bookingDurationMinutes": { "type": "integer" },
+        "durationConfirmed": { "type": "boolean" },
+        "priceDisplay": { "type": "string", "maxLength": 80 },
+        "priceAmount": { "type": "integer" },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slug",
+        "name",
+        "category",
+        "shortDescription",
+        "fullDescription",
+        "bookingDurationMinutes",
+        "durationConfirmed",
+        "imageUrl",
+        "featured",
+        "active",
+        "sortOrder",
+        "createdAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Salon specialist or stylist profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "specialties": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "role", "specialties", "active", "createdAt"]
+    },
+    "WorkingHour": {
+      "title": "WorkingHour",
+      "description": "Salon operating hours for a day of week (0-6).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "dayOfWeek": { "type": "integer" },
+        "dayLabel": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "isOpen": { "type": "boolean" },
+        "openTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
+        "closeTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
+        "slotIntervalMinutes": { "type": "integer" }
+      },
+      "required": ["id", "dayOfWeek", "dayLabel", "isOpen", "openTime", "closeTime", "slotIntervalMinutes"]
+    },
+    "BlockedDate": {
+      "title": "BlockedDate",
+      "description": "Salon holiday or specialist unavailability block.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "blockedDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "allDay": { "type": "boolean" },
+        "startTime": { "type": "string", "maxLength": 5 },
+        "endTime": { "type": "string", "maxLength": 5 },
+        "staffId": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "blockedDate", "reason", "allDay", "createdAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Portfolio photograph in the salon gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "isPlaceholder": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "imageUrl", "caption", "isPlaceholder", "sortOrder", "createdAt"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Verified client review displayed publicly.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "serviceCategory": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "quote": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "clientName", "serviceCategory", "quote", "verified", "createdAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Customer appointment record containing PII, keyed by SHA-256(bookingRef:email).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "slotId": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "bookingRef": { "type": "string", "minLength": 6, "maxLength": 40, "pattern": "^IKS-[0-9]{6}-[A-Z0-9]{5}$" },
+        "serviceId": { "type": "integer" },
+        "serviceName": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "staffId": { "type": "integer" },
+        "staffName": { "type": "string", "maxLength": 120 },
+        "appointmentDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "startTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
+        "endTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
+        "durationMinutes": { "type": "integer" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 7, "maxLength": 32 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "bookingType": { "type": "string", "enum": ["single", "multiple", "package", "custom_package"] },
+        "serviceDetailsData": { "type": "object" },
+        "estimatedTotal": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "slotId",
+        "bookingRef",
+        "serviceId",
+        "serviceName",
+        "appointmentDate",
+        "startTime",
+        "endTime",
+        "durationMinutes",
+        "customerName",
+        "customerPhone",
+        "customerEmail",
+        "bookingType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingSlot": {
+      "title": "BookingSlot",
+      "description": "Non-PII appointment time occupancy projection used for real-time slot availability.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "appointmentDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "startTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
+        "endTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$", "maxLength": 5 },
+        "staffId": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "appointmentDate",
+        "startTime",
+        "endTime",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingSlotAuth": {
+      "title": "BookingSlotAuth",
+      "description": "Write-only authorization link between an anonymous booking slot and its private booking key.",
+      "type": "object",
+      "properties": {
+        "bookingKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookingKey", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Customer inquiry submitted via the Contact page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["unread", "read", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "subject", "message", "status", "createdAt"]
+    },
+    "LoyaltyConfig": {
+      "title": "LoyaltyConfig",
+      "description": "Global Irum Khan Rewards earning ratios, bonus rules, seasonal campaign, and membership tier benefits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "programmeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "pointsPerUnit": { "type": "integer" },
+        "spendUnitAmount": { "type": "integer" },
+        "welcomeBonusPoints": { "type": "integer" },
+        "birthdayBonusPoints": { "type": "integer" },
+        "referralBonusPoints": { "type": "integer" },
+        "refereeBonusPoints": { "type": "integer" },
+        "activeCampaignActive": { "type": "boolean" },
+        "activeCampaignTitle": { "type": "string", "maxLength": 120 },
+        "activeCampaignDescription": { "type": "string", "maxLength": 400 },
+        "activeCampaignBonusPoints": { "type": "integer" },
+        "tierSilverMin": { "type": "integer" },
+        "tierGoldMin": { "type": "integer" },
+        "tierPlatinumMin": { "type": "integer" },
+        "silverBenefits": { "type": "string", "maxLength": 300 },
+        "goldBenefits": { "type": "string", "maxLength": 300 },
+        "platinumBenefits": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "programmeName",
+        "pointsPerUnit",
+        "spendUnitAmount",
+        "welcomeBonusPoints",
+        "birthdayBonusPoints",
+        "referralBonusPoints",
+        "refereeBonusPoints",
+        "activeCampaignActive",
+        "activeCampaignTitle",
+        "activeCampaignDescription",
+        "activeCampaignBonusPoints",
+        "tierSilverMin",
+        "tierGoldMin",
+        "tierPlatinumMin",
+        "silverBenefits",
+        "goldBenefits",
+        "platinumBenefits",
+        "updatedAt"
+      ]
+    },
+    "LoyaltyReward": {
+      "title": "LoyaltyReward",
+      "description": "Redeemable salon treatment or member experience in the IK Rewards catalogue.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "pointsRequired": { "type": "integer" },
+        "redemptionOptions": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "termsConditions": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "eligibility": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "bonusEligible": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "description",
+        "pointsRequired",
+        "redemptionOptions",
+        "termsConditions",
+        "eligibility",
+        "imageUrl",
+        "bonusEligible",
+        "featured",
+        "active",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoyaltyMember": {
+      "title": "LoyaltyMember",
+      "description": "Registered IK Rewards member keyed by SHA-256('IKR-MEMBER:' + rewardsId).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "memberKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "phoneHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "rewardsId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^IKR-[0-9]{6}$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 32 },
+        "phoneNormalized": { "type": "string", "minLength": 7, "maxLength": 16, "pattern": "^[0-9]{7,16}$" },
+        "email": { "type": "string", "maxLength": 180 },
+        "birthdayMonthDay": { "type": "string", "maxLength": 10 },
+        "pointsBalance": { "type": "integer" },
+        "lifetimeEarned": { "type": "integer" },
+        "lifetimeRedeemed": { "type": "integer" },
+        "visitsCount": { "type": "integer" },
+        "tier": { "type": "string", "enum": ["Silver", "Gold", "Platinum"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "referralCode": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^IKR-[0-9]{6}$" },
+        "referredBy": { "type": "string", "maxLength": 40 },
+        "referralCredited": { "type": "boolean" },
+        "lastVisitDate": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "memberKey",
+        "phoneHash",
+        "rewardsId",
+        "fullName",
+        "phone",
+        "phoneNormalized",
+        "pointsBalance",
+        "lifetimeEarned",
+        "lifetimeRedeemed",
+        "visitsCount",
+        "tier",
+        "status",
+        "referralCode",
+        "referralCredited",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoyaltyPhoneIndex": {
+      "title": "LoyaltyPhoneIndex",
+      "description": "Non-PII lookup index mapping SHA-256('IKR-PHONE:' + normalizedPhone) to memberKey.",
+      "type": "object",
+      "properties": {
+        "memberKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "rewardsId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^IKR-[0-9]{6}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberKey", "rewardsId", "createdAt"]
+    },
+    "LoyaltyTransaction": {
+      "title": "LoyaltyTransaction",
+      "description": "Points earning, bonus, redemption, or adjustment ledger entry under a loyalty member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "memberKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "rewardsId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^IKR-[0-9]{6}$" },
+        "type": { "type": "string", "enum": ["earn", "bonus", "redeem", "refund", "adjustment"] },
+        "category": { "type": "string", "enum": ["visit", "welcome", "birthday", "referral", "campaign", "service_bonus", "redemption", "admin_adjustment"] },
+        "points": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "amountSpentPkr": { "type": "integer" },
+        "description": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "bookingRef": { "type": "string", "maxLength": 40 },
+        "rewardTitle": { "type": "string", "maxLength": 120 },
+        "redemptionRef": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "memberKey",
+        "rewardsId",
+        "type",
+        "category",
+        "points",
+        "balanceAfter",
+        "description",
+        "createdAt"
+      ]
+    },
+    "LoyaltyRedemption": {
+      "title": "LoyaltyRedemption",
+      "description": "Reward redemption request with verifiable IKRD reference code under a loyalty member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "memberKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "rewardsId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^IKR-[0-9]{6}$" },
+        "redemptionRef": { "type": "string", "minLength": 10, "maxLength": 32, "pattern": "^IKRD-[0-9]{6}-[A-Z0-9]{5}$" },
+        "rewardDocId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "rewardId": { "type": "integer" },
+        "rewardTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "rewardCategory": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "pointsCost": { "type": "integer" },
+        "selectedOption": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "preferredDate": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "staffNote": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "fulfilled", "rejected", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "memberKey",
+        "rewardsId",
+        "redemptionRef",
+        "rewardDocId",
+        "rewardId",
+        "rewardTitle",
+        "rewardCategory",
+        "pointsCost",
+        "selectedOption",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NewsletterIndex": {
+      "title": "NewsletterIndex",
+      "description": "Zero-PII duplicate-check index mapping SHA-256('IK-NEWSLETTER:' + normalizedEmail) to subscription timestamp.",
+      "type": "object",
+      "properties": {
+        "subscriberKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subscriberKey", "createdAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "The Beauty Edit by Irum Khan newsletter subscriber record containing PII, readable only by verified administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "subscriberKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 180 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "birthday": { "type": "string", "maxLength": 10 },
+        "marketingConsent": { "type": "boolean" },
+        "provider": { "type": "string", "maxLength": 40 },
+        "interest": {
+          "type": "string",
+          "enum": [
+            "All Updates",
+            "Beauty Tips & Advice",
+            "New Treatments & Services",
+            "Salon News & Announcements",
+            "Seasonal Beauty Offers",
+            "Exclusive Customer Promotions",
+            "Birthday Offers",
+            "Loyalty Programme Updates",
+            "Special Events & Celebrations",
+            "Bridal & Couture",
+            "Hair & Skin Rituals",
+            "IK Rewards & Offers"
+          ]
+        },
+        "source": { "type": "string", "enum": ["home", "footer", "newsletter_page", "popup", "website"] },
+        "status": { "type": "string", "enum": ["subscribed", "unsubscribed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "subscriberKey",
+        "email",
+        "interest",
+        "source",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized salon administrators."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SalonSettings" },
+      "description": "Salon global settings document."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/SalonService" },
+      "description": "Salon treatments and academy consultations."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Verified salon specialists."
+    },
+    "/workingHours/{dayId}": {
+      "schema": { "$ref": "#/entities/WorkingHour" },
+      "description": "Weekly salon operating hours."
+    },
+    "/blockedDates/{blockId}": {
+      "schema": { "$ref": "#/entities/BlockedDate" },
+      "description": "Salon holidays and unavailable time blocks."
+    },
+    "/gallery/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Portfolio gallery items."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Verified client testimonials."
+    },
+    "/bookings/{bookingKey}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "PII booking records keyed by SHA-256(bookingRef:email)."
+    },
+    "/bookingSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/BookingSlot" },
+      "description": "Non-PII appointment time slots for public availability computation."
+    },
+    "/bookingSlots/{slotId}/auth/{authId}": {
+      "schema": { "$ref": "#/entities/BookingSlotAuth" },
+      "description": "Write-only authorization link mapping slotId to bookingKey."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Private customer inquiries readable only by administrators."
+    },
+    "/loyaltyConfig/{configId}": {
+      "schema": { "$ref": "#/entities/LoyaltyConfig" },
+      "description": "Global Irum Khan Rewards earning ratios, bonus opportunities, and tier benefits."
+    },
+    "/loyaltyRewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/LoyaltyReward" },
+      "description": "Points redemption catalogue items."
+    },
+    "/loyaltyMembers/{memberKey}": {
+      "schema": { "$ref": "#/entities/LoyaltyMember" },
+      "description": "PII-isolated loyalty member accounts keyed by SHA-256('IKR-MEMBER:' + rewardsId)."
+    },
+    "/loyaltyPhoneIndex/{phoneHash}": {
+      "schema": { "$ref": "#/entities/LoyaltyPhoneIndex" },
+      "description": "Zero-PII lookup index mapping SHA-256('IKR-PHONE:' + normalizedPhone) to memberKey."
+    },
+    "/loyaltyMembers/{memberKey}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LoyaltyTransaction" },
+      "description": "Member-scoped points ledger transactions."
+    },
+    "/loyaltyMembers/{memberKey}/redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/LoyaltyRedemption" },
+      "description": "Member-scoped reward redemption requests and verification references."
+    },
+    "/newsletterIndex/{subscriberKey}": {
+      "schema": { "$ref": "#/entities/NewsletterIndex" },
+      "description": "Zero-PII duplicate-check index for newsletter subscriptions."
+    },
+    "/newsletterSubscribers/{subscriberKey}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Private newsletter subscriber contact list readable and exportable only by administrators."
+    }
+  }
+}
